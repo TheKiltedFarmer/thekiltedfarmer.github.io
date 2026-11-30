@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Producers · Community Share</title>
+<meta name="description" content="Local producers: join the Community Share. Set your own minimum, drop off on pickup day, and we handle sign-ups and prepayment.">
+<meta property="og:title" content="Producers · Community Share">
+<meta property="og:description" content="Local producers: join the Community Share. Set your own minimum, drop off on pickup day, and we handle sign-ups and prepayment.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231B4332'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' font-family='Georgia,serif' font-weight='bold' fill='%23D4A96A'%3EKF%3C/text%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --green:#2D6A4F;--green-dark:#1B4332;--green-light:#52B788;--green-wash:#e8f3ec;
+  --tan:#A67C52;--tan-light:#D4A96A;--tan-wash:#f6ede2;
+  --cream:#FAF6EF;--cream-dark:#F0E9DC;
+  --ink:#1A1A1A;--mid:#5A5A5A;--rule:#D8CFC4;--red:#C0392B;--red-wash:#fbeceb;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{-webkit-text-size-adjust:100%;}
+body{background:var(--cream);font-family:'Source Sans 3',system-ui,sans-serif;color:var(--ink);min-height:100vh;font-size:15px;line-height:1.45;}
+button,input,select,textarea{font-family:inherit;font-size:16px;color:inherit;}
+a{color:var(--green-dark);}
+
+.header{background:var(--green-dark);padding:22px 16px 18px;text-align:center;position:relative;overflow:hidden;}
+.header::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent,transparent 18px,rgba(255,255,255,.035) 18px,rgba(255,255,255,.035) 36px),repeating-linear-gradient(-45deg,transparent,transparent 18px,rgba(212,169,106,.05) 18px,rgba(212,169,106,.05) 36px);}
+.header>*{position:relative;}
+.kicker{font-size:11px;letter-spacing:4px;color:var(--tan-light);text-transform:uppercase;font-weight:700;}
+.header h1{font-family:'Playfair Display',serif;font-size:26px;font-weight:900;color:#fff;margin-top:4px;line-height:1.15;}
+.header .sub{font-size:13px;color:rgba(255,255,255,.62);margin-top:4px;}
+.header .rule{width:44px;height:2px;background:var(--tan-light);margin:10px auto 0;}
+.who{position:absolute;top:10px;right:10px;z-index:2;}
+.who button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:20px;padding:5px 12px;font-size:13px;font-weight:600;cursor:pointer;}
+
+.wrap{max-width:640px;margin:0 auto;padding:18px 16px 60px;}
+.card{background:#fff;border:1px solid var(--rule);border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 2px 12px rgba(0,0,0,.04);}
+.card h2{font-family:'Playfair Display',serif;font-size:19px;color:var(--green-dark);margin-bottom:4px;line-height:1.2;}
+.card p+p{margin-top:8px;}
+.muted{color:var(--mid);font-size:14px;}
+.small{font-size:12px;}
+.center{text-align:center;}
+
+label.f{display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--mid);font-weight:700;margin:14px 0 5px;}
+.inp{width:100%;padding:11px 12px;border:1.5px solid var(--rule);border-radius:9px;background:var(--cream);}
+.inp:focus{outline:none;border-color:var(--green);background:#fff;}
+textarea.inp{min-height:70px;resize:vertical;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 18px;border-radius:10px;border:none;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;}
+.btn.full{width:100%;}
+.btn.primary{background:var(--green-dark);color:#fff;}
+.btn.primary:active{background:var(--green);}
+.btn.ghost{background:transparent;color:var(--green-dark);border:2px solid var(--green-dark);}
+.btn.soft{background:var(--cream-dark);color:var(--green-dark);}
+.btn.danger{background:transparent;color:var(--red);border:2px solid var(--red);}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+.btn.sm{padding:8px 12px;font-size:13px;border-radius:8px;}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+.link{background:none;border:none;color:var(--green-dark);text-decoration:underline;cursor:pointer;font-size:14px;padding:0;}
+
+.msg{border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px;}
+.msg.err{background:var(--red-wash);color:var(--red);}
+.msg.ok{background:var(--green-wash);color:var(--green-dark);}
+.msg.info{background:var(--tan-wash);color:#6d4d2c;}
+.msg:empty{display:none;}
+
+.meter{height:14px;background:var(--cream-dark);border-radius:8px;overflow:hidden;margin-top:12px;}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--green-light));border-radius:8px;transition:width .5s;}
+.meter.done i{background:linear-gradient(90deg,var(--tan),var(--tan-light));}
+.meter-cap{display:flex;justify-content:space-between;font-size:13px;color:var(--mid);margin-top:6px;}
+.big{font-family:'Playfair Display',serif;font-size:34px;font-weight:900;color:var(--green-dark);line-height:1;}
+
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+.opt{border:2px solid var(--rule);border-radius:12px;padding:14px 12px;text-align:center;background:#fff;}
+.opt .w{font-size:13px;color:var(--mid);font-weight:700;letter-spacing:.5px;text-transform:uppercase;}
+.opt .p{font-family:'Playfair Display',serif;font-size:30px;font-weight:900;color:var(--green-dark);line-height:1.1;margin-top:2px;}
+.opt .s{font-size:12px;color:var(--mid);}
+
+.pick{display:block;border:2px solid var(--rule);border-radius:12px;padding:12px 14px;margin-top:8px;cursor:pointer;background:#fff;}
+.pick input{position:absolute;opacity:0;pointer-events:none;}
+.pick.on{border-color:var(--green);background:var(--green-wash);}
+.pick b{font-size:15px;}
+.pick .r{float:right;font-family:'Playfair Display',serif;font-weight:900;color:var(--green-dark);font-size:18px;}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px;cursor:pointer;}
+.check input{width:20px;height:20px;margin-top:1px;accent-color:var(--green);flex-shrink:0;}
+
+.total{background:var(--green-wash);border-radius:12px;padding:12px 14px;margin-top:14px;color:var(--green-dark);display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.total b{font-family:'Playfair Display',serif;font-size:24px;}
+
+.kv{margin-top:10px;font-size:15px;display:grid;gap:6px;}
+.kv div{display:flex;gap:10px;}
+.kv span{color:var(--mid);min-width:96px;flex-shrink:0;}
+.pill{display:inline-block;border-radius:12px;padding:2px 10px;font-size:12px;font-weight:700;}
+.pill.in{background:var(--green-wash);color:var(--green-dark);}
+.pill.paused{background:var(--tan-wash);color:#7a5530;}
+.pill.out{background:var(--cream-dark);color:var(--mid);}
+
+.wk{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--cream-dark);padding:10px 0;}
+.wk:first-of-type{border-top:none;}
+.wk .d{font-weight:700;}
+.wk.skip .d{color:var(--mid);text-decoration:line-through;}
+
+ul.plain{list-style:none;margin-top:8px;}
+ul.plain li{padding:5px 0 5px 26px;position:relative;font-size:14px;}
+ul.plain li::before{content:'✓';position:absolute;left:4px;color:var(--green);font-weight:700;}
+.hero-ico{font-size:40px;text-align:center;margin-bottom:6px;}
+.loading{text-align:center;color:var(--mid);padding:40px 0;}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--green-dark);color:#fff;padding:10px 18px;border-radius:24px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s;z-index:100;max-width:90vw;text-align:center;}
+.toast.err{background:var(--red);}
+.toast.show{opacity:1;}
+
+.ladder{margin-top:14px;border-top:1px solid var(--cream-dark);padding-top:12px;}
+.lad-h{font-weight:700;color:var(--green-dark);font-size:14px;margin-bottom:4px;}
+.lad{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:14px;color:var(--mid);}
+.lad-n{flex:0 0 46px;text-align:center;font-weight:700;font-size:12px;background:var(--cream-dark);border-radius:10px;padding:3px 0;color:var(--mid);}
+.lad.hit{color:var(--green-dark);}
+.lad.hit .lad-n{background:var(--green);color:#fff;}
+.lad.next{color:var(--ink);}
+.lad.next .lad-n{background:var(--tan);color:#fff;}
+.foot{text-align:center;font-size:12px;color:var(--mid);margin-top:18px;}
+@media(max-width:380px){.row2{grid-template-columns:1fr;}.header h1{font-size:22px;}.opt .p{font-size:26px;}}
+.pill.gather{background:var(--tan-wash);color:#7a5530;}
+.pill.warn{background:var(--red-wash);color:var(--red);}
+.prod-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+.items{margin-top:10px;}
+.item{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-top:1px solid var(--cream-dark);padding:10px 0;}
+.item:first-child{border-top:none;}
+.item.mine b{color:var(--green-dark);}
+.price{text-align:right;font-family:'Playfair Display',serif;font-weight:900;color:var(--green-dark);font-size:17px;white-space:nowrap;}
+.price .btn{font-family:'Source Sans 3',system-ui,sans-serif;margin-top:6px;}
+.mine-line{color:var(--green-dark);font-weight:600;margin-top:2px;}
+.sub-ed{background:var(--green-wash);border-radius:12px;padding:12px 14px;margin-bottom:10px;}
+.sub-ed .total{background:#fff;}
+.qty{display:flex;align-items:center;gap:14px;}
+.qty b{font-size:20px;min-width:24px;text-align:center;}
+.chips{display:flex;flex-wrap:wrap;gap:8px;}
+.chip{border:2px solid var(--rule);background:#fff;border-radius:20px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer;color:var(--green-dark);}
+.chip.on{border-color:var(--green);background:var(--green-wash);}
+.bal-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;}
+.hist{margin-top:8px;border-top:1px solid var(--cream-dark);}
+.hrow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--cream-dark);font-size:13px;}
+.hrow .neg{color:var(--ink);} .hrow .pos{color:var(--green);}
+.wk .pill{margin-left:4px;vertical-align:1px;}
+.tabsel{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.tbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px;}
+.tbl td,.tbl th{text-align:left;padding:7px 6px;border-bottom:1px solid var(--cream-dark);vertical-align:top;}
+.tbl th{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--mid);}
+.tbl td.r,.tbl th.r{text-align:right;}
+.pack{border-top:1px solid var(--cream-dark);padding:10px 0;}
+.pack:first-of-type{border-top:none;}
+.pack .d{font-weight:700;margin-bottom:4px;}
+.pack-p{padding:4px 0;}
+label.chip{display:inline-block;}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="who" id="who"></div>
+  <div class="kicker">The Kilted Farmers</div>
+  <h1>Community Share Producers</h1>
+  <div class="sub">Your goods, your minimum, one pickup table.</div>
+  <div class="rule"></div>
+</div>
+<div class="wrap" id="app"><div class="loading">Loading…</div></div>
+<div class="toast" id="toast"></div>
+<script>
+// ═══════════════════════════════════════════════════════
+// COMMUNITY SHARE — PRODUCER PORTAL
+// Producers apply, set their own minimum and items, see what to bring to each
+// pickup, and see what they've earned and been paid. The kitchen approves them
+// and pays them out from the Community Share tab in the hub.
+// Database: share.sql (cs_*)
+// ═══════════════════════════════════════════════════════
+const SUPABASE_URL='https://zhnilrohxoixsgmdyqiw.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpobmlscm9oeG9peHNnbWR5cWl3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyNzQ5MzIsImV4cCI6MjA4OTg1MDkzMn0._75UyJVi0CPIqDom253zhNQ7-Eqe6e1-FKTLt2NSFcE';
+const AUTH_KEY='kf_share_auth';
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const S={auth:null,user:null,cfg:null,pr:null,products:[],money:null,payouts:[],hubBiz:[],packs:{},editProd:null,section:null};
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function r2(n){return Math.round((parseFloat(n)||0)*100)/100;}
+function money(n){const v=r2(n);return (v<0?'−':'')+'$'+Math.abs(v).toFixed(2).replace(/\.00$/,'');}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function parseISO(s){const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(+m[1],+m[2]-1,+m[3],12):null;}
+function niceDate(d){return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});}
+function shortDate(d){return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}
+function toast(m,err){const t=$('toast');t.textContent=m;t.className='toast show'+(err?' err':'');clearTimeout(t._h);t._h=setTimeout(()=>t.className='toast',3400);}
+function cfg(){return S.cfg||{pickup_days:['Tuesday','Friday'],pickup_place:'The Kilted Farmers kitchen in Concord',pickup_hours:'',cutoff_days:2,producers:[]};}
+function shareDays(){const d=(cfg().pickup_days||[]).filter(x=>DAYS.includes(x));return d.length?d:['Tuesday','Friday'];}
+function myDays(){const p=S.pr||{};return p.pickup_days&&p.pickup_days.length?shareDays().filter(d=>p.pickup_days.includes(d)):shareDays();}
+function num(id){return r2(($(id)||{}).value);}
+
+// ─── auth & data ───
+function saveAuth(a){S.auth=a;try{if(a)localStorage.setItem(AUTH_KEY,JSON.stringify({refresh_token:a.refresh_token}));else localStorage.removeItem(AUTH_KEY);}catch(e){}}
+async function authFetch(path,body,method){
+  const res=await fetch(SUPABASE_URL+'/auth/v1/'+path,{method:method||'POST',headers:Object.assign({'apikey':SUPABASE_KEY,'Content-Type':'application/json'},S.auth&&method?{'Authorization':'Bearer '+S.auth.access_token}:{}),body:body?JSON.stringify(body):undefined});
+  let data={};try{data=await res.json();}catch(e){}
+  if(!res.ok)throw new Error(friendlyAuth(data.error_description||data.msg||data.message||data.error||'Something went wrong'));
+  return data;
+}
+function friendlyAuth(m){
+  if(/invalid login/i.test(m))return 'That email and password don’t match. Try again, or reset your password.';
+  if(/not confirmed/i.test(m))return 'Your email isn’t confirmed yet. Click the link in the email we sent, then sign in.';
+  if(/already registered|already exists/i.test(m))return 'There’s already an account with that email. Sign in instead.';
+  if(/rate limit|too many/i.test(m))return 'Too many tries. Wait a few minutes and try again.';
+  return m;
+}
+let _refreshing=null;
+async function refresh(){
+  if(_refreshing)return _refreshing;
+  _refreshing=(async()=>{
+    let rt=S.auth&&S.auth.refresh_token;
+    if(!rt){try{rt=(JSON.parse(localStorage.getItem(AUTH_KEY)||'{}')).refresh_token;}catch(e){}}
+    if(!rt)return false;
+    try{const d=await authFetch('token?grant_type=refresh_token',{refresh_token:rt});saveAuth(d);S.user=d.user||S.user;return true;}
+    catch(e){saveAuth(null);return false;}
+  })();
+  const r=await _refreshing;_refreshing=null;return r;
+}
+async function api(path,opts={},retried){
+  const headers=Object.assign({'apikey':SUPABASE_KEY,'Content-Type':'application/json','Prefer':'return=representation'},opts.headers||{});
+  if(S.auth)headers['Authorization']='Bearer '+S.auth.access_token;
+  const res=await fetch(SUPABASE_URL+'/rest/v1/'+path,Object.assign({},opts,{headers}));
+  if(res.status===401&&S.auth&&!retried&&await refresh())return api(path,opts,true);
+  if(res.status===204)return null;
+  let data=null;try{data=await res.json();}catch(e){}
+  if(!res.ok)throw new Error((data&&(data.message||data.hint||data.error))||res.statusText||'Something went wrong');
+  return data;
+}
+
+async function loadCfg(){
+  try{const c=await api('rpc/cs_public',{method:'POST',body:'{}'});S.cfg=Array.isArray(c)?c[0]:c;S.noDb=false;}
+  catch(e){S.cfg=null;S.noDb=/Could not find the function|PGRST202|does not exist/i.test(e.message);}
+}
+async function loadMine(){
+  const rows=await api('cs_producers?user_id=eq.'+S.user.id+'&select=*&order=created_at.asc');
+  S.pr=(rows&&rows[0])||null;
+  try{S.hubBiz=await api('rpc/cs_my_hub_businesses',{method:'POST',body:'{}'})||[];}catch(e){S.hubBiz=[];}
+  if(!S.pr)return;
+  const [prods,m,pay]=await Promise.all([
+    api('cs_products?producer_id=eq.'+S.pr.id+'&select=*&order=sort.asc,name.asc'),
+    api('rpc/cs_producer_money',{method:'POST',body:JSON.stringify({p_producer:S.pr.id})}),
+    api('cs_payouts?producer_id=eq.'+S.pr.id+'&select=*&order=paid_on.desc'),
+  ]);
+  S.products=prods||[];S.money=m||{};S.payouts=pay||[];
+  // next two pickups: locked lists (with names) or what to plan for
+  S.packs={};
+  await Promise.all(nextPickups(3).map(async d=>{
+    const k=iso(d);
+    const [lock,proj]=await Promise.all([
+      api('rpc/cs_pack_list',{method:'POST',body:JSON.stringify({p_producer:S.pr.id,p_date:k})}),
+      api('rpc/cs_projection',{method:'POST',body:JSON.stringify({p_producer:S.pr.id,p_date:k})}),
+    ]);
+    S.packs[k]={lock:lock||[],proj:proj||[]};
+  }));
+}
+function nextPickups(n){
+  const out=[],d=new Date();d.setHours(12,0,0,0);
+  for(let i=0;i<21&&out.length<n;i++){const x=new Date(d);x.setDate(d.getDate()+i);if(myDays().includes(DAYS[(x.getDay()+6)%7]))out.push(x);}
+  return out;
+}
+
+async function init(){
+  const h=new URLSearchParams(location.hash.replace(/^#/,''));
+  if(h.get('access_token')){
+    saveAuth({access_token:h.get('access_token'),refresh_token:h.get('refresh_token')});
+    const type=h.get('type');history.replaceState(null,'',location.pathname+location.search);
+    await loadCfg();if(type==='recovery'){renderAuth('reset');return;}
+  }else if(h.get('error_description')){
+    history.replaceState(null,'',location.pathname+location.search);await loadCfg();
+    renderAuth('signin',decodeURIComponent(h.get('error_description').replace(/\+/g,' ')));return;
+  }
+  const [,signedIn]=await Promise.all([S.cfg?null:loadCfg(),S.auth?true:refresh()]);
+  if(signedIn){await boot();return;}
+  renderLanding();
+}
+async function boot(){
+  $('app').innerHTML='<div class="loading">Loading…</div>';
+  try{S.user=await authFetch('user',null,'GET');}
+  catch(e){if(!(await refresh())){saveAuth(null);renderLanding();return;}try{S.user=await authFetch('user',null,'GET');}catch(x){saveAuth(null);renderLanding();return;}}
+  try{await loadCfg();await loadMine();}
+  catch(e){$('app').innerHTML='<div class="card"><h2>Couldn’t load</h2><p class="muted">'+esc(e.message)+'</p><div class="btns"><button class="btn primary" onclick="boot()">Try again</button></div></div>';return;}
+  setWho();
+  if(!S.pr)renderApply();else renderHome();
+}
+function setWho(){$('who').innerHTML=S.user?'<button onclick="signOut()" aria-label="Sign out">Sign out</button>':'';}
+function signOut(){saveAuth(null);S.user=null;S.pr=null;setWho();renderLanding();}
+
+function renderLanding(){
+  if(S.noDb){$('app').innerHTML='<div class="card center"><div class="hero-ico">🧺</div><h2>Almost ready</h2><p class="muted">Producer sign-up opens soon.</p></div>';return;}
+  const c=cfg();
+  $('app').innerHTML='<div class="card"><h2>Sell to your neighbors, without the guesswork</h2>'
+    +'<p class="muted">The Community Share is one pickup table for local food. Neighbors sign up for what they want and prepay. You make what’s ordered and drop it off on pickup day.</p>'
+    +'<ul class="plain" style="margin-top:10px;">'
+    +'<li><b>You set your own minimum.</b> You don’t start until enough neighbors sign up to make it worth it for you.</li>'
+    +'<li><b>Everything is prepaid</b> '+(+c.cutoff_days||2)+' days before pickup, so you only make what’s paid for. If someone doesn’t show, you still get paid.</li>'
+    +'<li><b>Nothing comes out of your sales.</b> No fee to sell through the share.</li>'
+    +'<li><b>Drop off on pickup day</b> at '+esc(c.pickup_place)+' ('+esc(shareDays().join(', '))+(c.pickup_hours?', '+esc(c.pickup_hours):'')+'). We hand it out.</li>'
+    +'<li><b>Use the Operations Hub?</b> Link it, and your payouts land in your books on their own.</li></ul>'
+    +'<p class="muted small" style="margin-top:8px;">Every producer is reviewed before they’re listed. Have your food license or cottage food details handy.</p>'
+    +'<div class="btns"><button class="btn primary full" onclick="renderAuth(\'signup\')">Apply as a producer</button></div>'
+    +'<div class="btns" style="justify-content:center;"><button class="link" onclick="renderAuth(\'signin\')">Already applied? Sign in</button></div></div>'
+    +'<div class="foot"><a href="share.html">← Back to the Community Share</a></div>';
+}
+
+// ─── sign in / create account ───
+function renderAuth(mode,note){
+  setWho();
+  const titles={signin:'Producer sign in',signup:'Apply as a producer',forgot:'Reset your password',reset:'Choose a new password'};
+  let h='<div class="card"><h2>'+titles[mode]+'</h2>';
+  if(mode==='signup')h+='<p class="muted">First make an account. Next you’ll tell us about what you make.</p>';
+  if(mode==='forgot')h+='<p class="muted">We’ll email you a link to set a new one.</p>';
+  if(mode!=='reset')h+='<label class="f" for="aEmail">Email</label><input id="aEmail" class="inp" type="email" autocomplete="email" inputmode="email">';
+  if(mode!=='forgot')h+='<label class="f" for="aPw">'+(mode==='reset'?'New password':'Password')+'</label><input id="aPw" class="inp" type="password" autocomplete="'+(mode==='signin'?'current-password':'new-password')+'">';
+  if(mode==='signup'||mode==='reset')h+='<label class="f" for="aPw2">Password again</label><input id="aPw2" class="inp" type="password" autocomplete="new-password">';
+  h+='<div class="msg '+(note&&/sent|check|confirm/i.test(note)?'ok':'err')+'" id="aMsg">'+esc(note||'')+'</div>';
+  h+='<div class="btns"><button class="btn primary full" id="aBtn" onclick="doAuth(\''+mode+'\')">'+({signin:'Sign in',signup:'Create my account',forgot:'Email me a link',reset:'Save password'})[mode]+'</button></div>';
+  h+='<div class="btns" style="justify-content:space-between;">';
+  if(mode==='signin')h+='<button class="link" onclick="renderAuth(\'signup\')">New here? Sign up</button><button class="link" onclick="renderAuth(\'forgot\')">Forgot password?</button>';
+  else if(mode!=='reset')h+='<button class="link" onclick="renderAuth(\'signin\')">Already have an account? Sign in</button>';
+  h+='</div>'+(mode!=='reset'?'<div class="btns" style="justify-content:center;"><button class="link" onclick="renderLanding()">← Back</button></div>':'')+'</div>';
+  $('app').innerHTML=h;
+  const f=$('aEmail')||$('aPw');if(f)f.focus();
+  $('app').querySelectorAll('.inp').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')doAuth(mode);}));
+  window.scrollTo(0,0);
+}
+async function doAuth(mode){
+  const em=(($('aEmail')||{}).value||'').trim(),pw=($('aPw')||{}).value,pw2=($('aPw2')||{}).value;
+  const msg=$('aMsg'),btn=$('aBtn');msg.className='msg err';msg.textContent='';
+  if(mode!=='reset'&&!/^\S+@\S+\.\S+$/.test(em)){msg.textContent='Enter your email address.';return;}
+  if((mode==='signup'||mode==='reset')&&(pw||'').length<8){msg.textContent='Use at least 8 characters for your password.';return;}
+  if((mode==='signup'||mode==='reset')&&pw!==pw2){msg.textContent='Those passwords don’t match.';return;}
+  if(mode==='signin'&&!pw){msg.textContent='Enter your password.';return;}
+  const label=btn.textContent;btn.disabled=true;btn.textContent='One moment…';
+  const back=location.origin+location.pathname;
+  try{
+    if(mode==='signin'){const d=await authFetch('token?grant_type=password',{email:em,password:pw});saveAuth(d);S.user=d.user;await boot();return;}
+    if(mode==='signup'){
+      const d=await authFetch('signup?redirect_to='+encodeURIComponent(back),{email:em,password:pw});
+      if(d.access_token){saveAuth(d);S.user=d.user;await boot();return;}
+      if(d.identities&&!d.identities.length){msg.textContent='There’s already an account with that email. Sign in instead.';return;}
+      renderAuth('signin','Almost there. We sent a confirmation link to '+em+'. Click it, and you’ll come right back here to finish your application.');return;
+    }
+    if(mode==='forgot'){await authFetch('recover?redirect_to='+encodeURIComponent(back),{email:em});msg.className='msg ok';msg.textContent='If there’s an account for that email, a reset link is on its way. Check your inbox.';return;}
+    if(mode==='reset'){await authFetch('user',{password:pw},'PUT');toast('Password saved');await boot();return;}
+  }catch(e){msg.className='msg err';msg.textContent=e.message;}
+  finally{if(btn.isConnected){btn.disabled=false;btn.textContent=label;}}
+}
+
+
+
+// ─── minimum calculator ───
+function minCalcHTML(p){
+  p=p||{};
+  return '<label class="f" for="aTake">What do you need to take home from the share each week?</label>'
+    +'<input id="aTake" class="inp" type="number" min="0" step="5" inputmode="decimal" value="'+(p.take_home!=null?p.take_home:'')+'" placeholder="e.g. 150" oninput="calcMin()">'
+    +'<label class="f" for="aCost">About how much of your price goes to ingredients and packaging? (%)</label>'
+    +'<input id="aCost" class="inp" type="number" min="0" max="95" step="1" inputmode="numeric" value="'+(p.cost_pct!=null?p.cost_pct:'')+'" placeholder="e.g. 35" oninput="calcMin()">'
+    +'<label class="f" for="aMin">Your minimum: sales in an average week before you start</label>'
+    +'<input id="aMin" class="inp" type="number" min="1" step="5" inputmode="decimal" value="'+(p.min_weekly!=null?p.min_weekly:'')+'">'
+    +'<div class="muted small" id="aMinHint" style="margin-top:4px;">Neighbors see how close you are as a percent. They never see your dollar amounts.</div>';
+}
+function calcMin(){
+  const take=num('aTake'),cost=Math.min(95,num('aCost'));
+  if(take>0){const m=Math.ceil(take/(1-cost/100)/5)*5;$('aMin').value=m;$('aMinHint').innerHTML='To take home '+money(take)+' when '+cost+'% goes to costs, you need about <b>'+money(m)+'</b> in sales a week. Neighbors only see a percent.';}
+}
+function daysPickHTML(p){
+  const on=p&&p.pickup_days&&p.pickup_days.length?p.pickup_days:shareDays();
+  return '<label class="f">Which pickup days can you drop off?</label><div class="chips">'+shareDays().map(d=>'<label class="chip'+(on.includes(d)?' on':'')+'"><input type="checkbox" class="aDay" value="'+d+'"'+(on.includes(d)?' checked':'')+' style="display:none" onchange="this.parentNode.classList.toggle(\'on\',this.checked)">'+d+'s</label>').join('')+'</div>';
+}
+function hubPickHTML(p){
+  if(!S.hubBiz.length)return '<div class="muted small" style="margin-top:12px;">Use the <a href="operations-hub.html">Operations Hub</a> for your books? Once you have it, you can link it here and payouts go straight into your books.</div>';
+  return '<label class="f" for="aHub">Put my payouts in my Operations Hub books</label><select id="aHub" class="inp"><option value="">No thanks</option>'
+    +S.hubBiz.map(b=>'<option value="'+esc(b.id)+'"'+(p&&p.hub_business_id===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select>';
+}
+
+// ─── apply ───
+function renderApply(){
+  const em=S.user&&S.user.email||'';
+  $('app').innerHTML='<div class="card"><h2>Tell us about what you make</h2><p class="muted">We’ll review it and get back to you. Nothing is listed until it’s approved.</p>'
+    +'<label class="f" for="aName">Business or farm name</label><input id="aName" class="inp">'
+    +'<label class="f" for="aAbout">What you make, in a sentence or two</label><textarea id="aAbout" class="inp" placeholder="Raw wildflower honey from hives in Parma…"></textarea>'
+    +'<div class="row2"><div><label class="f" for="aContact">Your name</label><input id="aContact" class="inp" autocomplete="name"></div><div><label class="f" for="aTown">Town</label><input id="aTown" class="inp"></div></div>'
+    +'<div class="row2"><div><label class="f" for="aEmail2">Email</label><input id="aEmail2" class="inp" type="email" value="'+esc(em)+'"></div><div><label class="f" for="aPhone">Phone</label><input id="aPhone" class="inp" type="tel"></div></div>'
+    +'<label class="f" for="aLic">Food license or cottage food details</label><input id="aLic" class="inp" placeholder="e.g. Michigan Cottage Food, or MDARD license #">'
+    +'</div><div class="card"><h2>Your minimum</h2><p class="muted">You won’t start until neighbors have signed up for enough to make it worth your time.</p>'+minCalcHTML()+daysPickHTML()+'</div>'
+    +'<div class="card"><h2>Your first item</h2><p class="muted">Priced per pickup. You can add more after.</p>'+prodFieldsHTML({})+'</div>'
+    +'<div class="card">'+hubPickHTML()+'<div class="msg err" id="aMsg"></div><div class="btns"><button class="btn primary full" id="aBtn" onclick="submitApply()">Send my application</button></div></div>';
+  window.scrollTo(0,0);
+}
+function prodFieldsHTML(x){
+  return '<div class="row2"><div><label class="f" for="pName">Item</label><input id="pName" class="inp" value="'+esc(x.name||'')+'" placeholder="Honey"></div>'
+    +'<div><label class="f" for="pUnit">Size</label><input id="pUnit" class="inp" value="'+esc(x.unit||'')+'" placeholder="8 oz jar"></div></div>'
+    +'<div class="row2"><div><label class="f" for="pPrice">Price each pickup ($)</label><input id="pPrice" class="inp" type="number" min="0" step="0.25" inputmode="decimal" value="'+(x.price!=null?x.price:'')+'"></div>'
+    +'<div><label class="f" for="pByo">Off if they bring a container ($)</label><input id="pByo" class="inp" type="number" min="0" step="0.05" inputmode="decimal" value="'+(x.byo_discount!=null?x.byo_discount:0)+'"></div></div>'
+    +'<label class="f" for="pAbout">A short note (optional)</label><input id="pAbout" class="inp" value="'+esc(x.about||'')+'">';
+}
+function readProd(){
+  const name=$('pName').value.trim(),price=num('pPrice');
+  if(!name)throw new Error('Name the item.');
+  if(!(price>0))throw new Error('Give the item a price.');
+  const byo=num('pByo');if(byo>=price)throw new Error('The container discount has to be less than the price.');
+  return {name,unit:$('pUnit').value.trim(),price,byo_discount:byo,about:$('pAbout').value.trim()||null};
+}
+function readDays(){const d=Array.from(document.querySelectorAll('.aDay:checked')).map(x=>x.value);if(!d.length)throw new Error('Pick at least one pickup day.');return d.length===shareDays().length?null:d;}
+async function submitApply(){
+  const msg=$('aMsg'),btn=$('aBtn');msg.textContent='';
+  try{
+    const name=$('aName').value.trim();if(!name)throw new Error('Enter your business or farm name.');
+    if(!$('aLic').value.trim())throw new Error('Add your food license or cottage food details.');
+    const min=num('aMin');if(!(min>0))throw new Error('Set your minimum (the calculator can help).');
+    const prod=readProd(),pickup_days=readDays();
+    btn.disabled=true;btn.textContent='Sending…';
+    const row={name,about:$('aAbout').value.trim()||null,contact_name:$('aContact').value.trim()||null,town:$('aTown').value.trim()||null,
+      email:$('aEmail2').value.trim()||null,phone:$('aPhone').value.trim()||null,license_note:$('aLic').value.trim(),
+      min_weekly:min,take_home:num('aTake')||null,cost_pct:($('aCost').value===''?null:num('aCost')),pickup_days,hub_business_id:($('aHub')&&$('aHub').value)||null};
+    const r=await api('cs_producers',{method:'POST',body:JSON.stringify(row)});
+    S.pr=Array.isArray(r)?r[0]:r;
+    await api('cs_products',{method:'POST',body:JSON.stringify(Object.assign({producer_id:S.pr.id},prod))});
+    await loadMine();toast('Application sent. Thank you!');renderHome();
+  }catch(e){msg.textContent=e.message;if(btn.isConnected){btn.disabled=false;btn.textContent='Send my application';}}
+}
+
+// ─── home ───
+function renderHome(){
+  const p=S.pr,m=S.money||{},c=cfg();
+  const pct=p.min_weekly>0?Math.round((+m.weekly||0)/p.min_weekly*100):0,owed=r2((+m.earned||0)-(+m.paid_out||0));
+  let h='';
+  if(p.status==='applied')h+='<div class="card"><h2>Thanks, we’ve got your application</h2><p class="muted">The Kilted Farmers will review it and reach out. You can keep adding items below in the meantime.</p></div>';
+  if(p.status==='declined')h+='<div class="card"><h2>Not a fit right now</h2><p class="muted">Your application wasn’t approved this time. Reach out to the kitchen with any questions.</p></div>';
+  if(p.status==='paused')h+='<div class="card"><h2>Your listing is paused</h2><p class="muted">Neighbors can’t see your items right now. Reach out to the kitchen to start again.</p></div>';
+  if(p.status==='approved'){
+    h+='<div class="card"><div class="prod-h"><h2>'+esc(p.name)+'</h2>'+({running:'<span class="pill in">Running</span>',paused:'<span class="pill paused">Paused</span>'}[p.run_status]||'<span class="pill gather">Gathering sign-ups</span>')+'</div>';
+    if(p.run_status!=='running'){
+      h+='<div style="display:flex;align-items:baseline;gap:8px;margin-top:8px;flex-wrap:wrap;"><span class="big">'+pct+'%</span><span class="muted">of your minimum · '+(+m.households||0)+' households</span></div>'
+        +'<div class="meter'+(pct>=100?' done':'')+'"><i style="width:'+Math.min(100,pct)+'%"></i></div>'
+        +'<div class="meter-cap"><span>'+money(m.weekly||0)+' of '+money(p.min_weekly)+' in an average week</span><span>'+(pct>=100?'Ready!':money(p.min_weekly-(+m.weekly||0))+' to go')+'</span></div>'
+        +(pct>=100?'<div class="msg ok">You’ve reached your minimum. The kitchen will set your start date and let you know.</div>':'<p class="muted small" style="margin-top:8px;">Share the sign-up page with your customers: <a href="share.html">thepeoplesvoices.org/share.html</a></p>');
+    }else{
+      h+='<div class="kv"><div><span>Average week</span><b>'+money(m.weekly||0)+' from '+(+m.households||0)+' household'+(+m.households===1?'':'s')+'</b></div><div><span>Started</span><b>'+esc(p.started_on||'')+'</b></div>'
+        +(+m.tier_off_now>0?'<div><span>Price drop</span><b>'+money(m.tier_off_now)+' off each item right now</b></div>':'')+'</div>';
+    }
+    h+='</div>';
+    // pack lists
+    h+='<div class="card"><h2>What to bring</h2><p class="muted small">Drop off at '+esc(c.pickup_place)+(c.pickup_hours?' before '+esc(String(c.pickup_hours).split(/[–-]/)[0].trim()):'')+'. Orders lock and are paid '+(+c.cutoff_days||2)+' days ahead, so the list is final then.</p>';
+    const ks=Object.keys(S.packs);
+    if(p.run_status!=='running')h+='<p class="muted" style="margin-top:8px;">Once you’re running, your list for each pickup shows up here.</p>';
+    else if(!ks.length)h+='<p class="muted">No upcoming pickups.</p>';
+    else ks.forEach(k=>{
+      const pk=S.packs[k],d=parseISO(k),locked=pk.lock.filter(o=>o.status==='paid');
+      const past=new Date(d.getTime()-(+c.cutoff_days||2)*864e5)<=new Date();
+      if(!pk.lock.length&&past)return;
+      h+='<div class="pack"><div class="d">'+esc(niceDate(d))+' '+(pk.lock.length?'<span class="pill in">Final</span>':'<span class="pill gather">Not locked yet</span>')+'</div>';
+      if(pk.lock.length){
+        const by={};locked.forEach(o=>{const key=o.product+(o.unit?' ('+o.unit+')':'');(by[key]=by[key]||[]).push(o);});
+        h+=Object.keys(by).length?Object.entries(by).map(([k2,arr])=>'<div class="pack-p"><b>'+esc(k2)+': '+arr.reduce((a,o)=>a+o.qty,0)+'</b><div class="muted small">'+arr.map(o=>esc(o.name)+(o.qty>1?' ×'+o.qty:'')+(o.byo?' (own container)':'')).join(' · ')+'</div></div>').join(''):'<div class="muted small">Nothing paid for this pickup.</div>';
+        const short=pk.lock.filter(o=>o.status==='unpaid').length;
+        if(short)h+='<div class="muted small">'+short+' order'+(short===1?' wasn’t':'s weren’t')+' paid, so don’t make '+(short===1?'it':'them')+'.</div>';
+      }else{
+        h+=pk.proj.length?pk.proj.map(x=>'<div class="pack-p"><b>'+esc(x.product)+(x.unit?' ('+esc(x.unit)+')':'')+': about '+x.qty+'</b><div class="muted small">'+x.households+' household'+(x.households===1?'':'s')+(x.byo?' · '+x.byo+' bring containers':'')+'. Final once it locks (some may skip or be short on balance).</div></div>').join(''):'<div class="muted small">Nothing due yet.</div>';
+      }
+      h+='</div>';
+    });
+    h+='</div>';
+    // money
+    h+='<div class="card"><h2>Your money</h2><div class="kv"><div><span>Earned</span><b>'+money(m.earned||0)+'</b></div><div><span>Paid to you</span><b>'+money(m.paid_out||0)+'</b></div><div><span>Owed to you</span><b>'+money(owed)+'</b></div></div>'
+      +'<p class="muted small" style="margin-top:6px;">You earn every paid order, picked up or not. Nothing is taken out.'+(p.hub_business_id?' Payouts go straight into your Operations Hub books.':'')+'</p>'
+      +(S.payouts.length?'<table class="tbl"><tr><th>Paid</th><th>How</th><th class="r">Amount</th></tr>'+S.payouts.map(x=>'<tr><td>'+esc(x.paid_on)+(x.note?'<div class="muted small">'+esc(x.note)+'</div>':'')+'</td><td>'+esc(x.method||'')+'</td><td class="r">'+money(x.amount)+'</td></tr>').join('')+'</table>':'')+'</div>';
+  }
+  // items
+  h+='<div class="card"><h2>Your items</h2>'+(S.products.length?S.products.map(x=>{
+    if(S.editProd===x.id)return '<div class="sub-ed">'+prodFieldsHTML(x)+'<label class="check"><input type="checkbox" id="pActive"'+(x.active?' checked':'')+'><span>Offer this item now</span></label><div class="msg err" id="pMsg"></div><div class="btns"><button class="btn primary" onclick="saveProd(\''+x.id+'\')">Save</button><button class="btn soft" onclick="S.editProd=null;renderHome()">Cancel</button></div></div>';
+    return '<div class="item"><div><b>'+esc(x.name)+'</b>'+(x.unit?' <span class="muted">· '+esc(x.unit)+'</span>':'')+(!x.active?' <span class="pill out">Hidden</span>':'')+(+x.byo_discount>0?'<div class="muted small">'+money(x.byo_discount)+' off with their own container</div>':'')+'</div><div class="price">'+money(x.price)+'<div><button class="btn sm soft" onclick="S.editProd=\''+x.id+'\';renderHome()">Edit</button></div></div></div>';
+  }).join(''):'<p class="muted">No items yet.</p>')
+    +(S.editProd==='new'?'<div class="sub-ed">'+prodFieldsHTML({})+'<div class="msg err" id="pMsg"></div><div class="btns"><button class="btn primary" onclick="saveProd(null)">Add item</button><button class="btn soft" onclick="S.editProd=null;renderHome()">Cancel</button></div></div>'
+      :'<div class="btns"><button class="btn ghost" onclick="S.editProd=\'new\';renderHome()">+ Add an item</button></div>')
+    +'<p class="muted small" style="margin-top:8px;">Price changes apply to pickups that haven’t locked yet.</p></div>';
+  // settings
+  h+='<div class="card"><h2>Minimum, days & price drops</h2>'+minCalcHTML(p)+daysPickHTML(p)
+    +'<label class="f">Price drop as more neighbors join (optional)</label><div class="muted small">Every <input id="tEvery" class="inp" style="width:70px;display:inline-block;padding:6px 8px;" type="number" min="0" step="5" value="'+(+p.tier_every_pct||0)+'">% past your minimum, take <input id="tOff" class="inp" style="width:80px;display:inline-block;padding:6px 8px;" type="number" min="0" step="0.05" value="'+(+p.tier_off||0)+'"> $ off each item, up to <input id="tMax" class="inp" style="width:80px;display:inline-block;padding:6px 8px;" type="number" min="0" step="0.25" value="'+(+p.tier_max||0)+'"> $. Leave at 0 for none.</div>'
+    +'<div class="msg err" id="sMsg"></div><div class="btns"><button class="btn primary" onclick="saveSettings()">Save</button></div></div>';
+  // details
+  h+='<div class="card"><h2>Your details</h2><label class="f" for="dName">Business or farm name</label><input id="dName" class="inp" value="'+esc(p.name)+'">'
+    +'<label class="f" for="dAbout">What you make</label><textarea id="dAbout" class="inp">'+esc(p.about||'')+'</textarea>'
+    +'<div class="row2"><div><label class="f" for="dContact">Your name</label><input id="dContact" class="inp" value="'+esc(p.contact_name||'')+'"></div><div><label class="f" for="dTown">Town</label><input id="dTown" class="inp" value="'+esc(p.town||'')+'"></div></div>'
+    +'<div class="row2"><div><label class="f" for="dEmail">Email</label><input id="dEmail" class="inp" type="email" value="'+esc(p.email||'')+'"></div><div><label class="f" for="dPhone">Phone</label><input id="dPhone" class="inp" type="tel" value="'+esc(p.phone||'')+'"></div></div>'
+    +'<label class="f" for="dLic">Food license or cottage food details</label><input id="dLic" class="inp" value="'+esc(p.license_note||'')+'">'
+    +hubPickHTML(p)
+    +'<div class="msg err" id="dMsg"></div><div class="btns"><button class="btn primary" onclick="saveDetails()">Save</button></div></div>';
+  h+='<div class="foot">Signed in as '+esc(S.user&&S.user.email||'')+' · <a href="share.html">Community Share</a> · <button class="link small" onclick="signOut()">Sign out</button></div>';
+  const y=window.scrollY;$('app').innerHTML=h;window.scrollTo(0,y);
+}
+async function patchPr(row,ok,msgId){
+  try{const r=await api('cs_producers?id=eq.'+S.pr.id,{method:'PATCH',body:JSON.stringify(row)});S.pr=Array.isArray(r)?r[0]:r;await loadMine();toast(ok);renderHome();}
+  catch(e){if(msgId&&$(msgId))$(msgId).textContent=e.message;else toast(e.message,true);}
+}
+async function saveProd(id){
+  const msg=$('pMsg');msg.textContent='';
+  try{
+    const row=readProd();
+    if(id){row.active=$('pActive').checked;await api('cs_products?id=eq.'+id,{method:'PATCH',body:JSON.stringify(row)});}
+    else await api('cs_products',{method:'POST',body:JSON.stringify(Object.assign({producer_id:S.pr.id,sort:100+S.products.length},row))});
+    S.editProd=null;await loadMine();toast('Saved');renderHome();
+  }catch(e){msg.textContent=e.message;}
+}
+function saveSettings(){
+  const msg=$('sMsg');msg.textContent='';
+  try{
+    const min=num('aMin');if(!(min>0))throw new Error('Set your minimum.');
+    patchPr({min_weekly:min,take_home:num('aTake')||null,cost_pct:($('aCost').value===''?null:num('aCost')),pickup_days:readDays(),
+      tier_every_pct:Math.max(0,num('tEvery')),tier_off:Math.max(0,num('tOff')),tier_max:Math.max(0,num('tMax'))},'Saved','sMsg');
+  }catch(e){msg.textContent=e.message;}
+}
+function saveDetails(){
+  const name=$('dName').value.trim();if(!name){$('dMsg').textContent='Enter your business or farm name.';return;}
+  patchPr({name,about:$('dAbout').value.trim()||null,contact_name:$('dContact').value.trim()||null,town:$('dTown').value.trim()||null,
+    email:$('dEmail').value.trim()||null,phone:$('dPhone').value.trim()||null,license_note:$('dLic').value.trim()||null,
+    hub_business_id:($('aHub')&&$('aHub').value)||null},'Saved','dMsg');
+}
+
+init();
+
+</script>
+</body>
+</html>
