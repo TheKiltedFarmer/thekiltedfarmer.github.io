@@ -9055,7 +9055,7 @@ const CS={loaded:false,missing:false,cfg:null,producers:[],products:[],members:[
   mode:'overview',date:null,open:null,q:'',showOut:false,locked:false};
 const CS_DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const CS_FREQ={weekly:'every week',biweekly:'every 2 weeks',every4:'every 4 weeks'};
-function csPage(f){return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/,'')+f;}
+function csPage(f){return 'https://share.thekiltedfarmer.com/'+(f==='share.html'?'':f);}
 function csDays(){const d=((CS.cfg||{}).pickup_days||[]).filter(x=>CS_DAYS.includes(x));return d.length?d:['Tuesday','Friday'];}
 function csDayName(d){return CS_DAYS[(d.getDay()+6)%7];}
 function csProd(id){return CS.products.find(x=>x.id===id)||{};}
@@ -9144,7 +9144,7 @@ function csOverviewHTML(){
   h+='<div class="card-title" style="margin-top:18px;"><div class="card-title-dot"></div>The pages</div>'
     +'<div class="ps-rows"><div><span>For neighbors</span><b><a href="'+esc(csPage('share.html'))+'" target="_blank" rel="noopener">share.html</a> · <a href="javascript:void(0)" onclick="copyText(csPage(\'share.html\'),\'Link copied\')">copy</a></b></div>'
     +'<div><span>For producers who want to join</span><b><a href="'+esc(csPage('producer.html'))+'" target="_blank" rel="noopener">producer.html</a> · <a href="javascript:void(0)" onclick="copyText(csPage(\'producer.html\'),\'Link copied\')">copy</a></b></div></div>'
-    +'<div class="bk-sub" style="font-size:12.5px;margin-top:6px;">The old pasta-share link still works and goes to the new page. You can run your own pasta from the producer page too (sign in with your usual email) to see what other producers see.</div>';
+    +'<div class="bk-sub" style="font-size:12.5px;margin-top:6px;">Old thepeoplesvoices.org links forward here. You can run your own pasta from the producer page too (sign in with your usual email) to see what other producers see.</div>';
   if(!CS.cfg.online_pay)h+='<div class="ps-note">Card top-ups are off, so neighbors pay at the table and you add it under <b>Neighbors</b>. Turn them on in <b>Settings</b> once the <b>share-pay</b> function is set up in Supabase.</div>';
   return h;
 }
