@@ -8518,6 +8518,25 @@ create table if not exists cs_products (
 );
 create index if not exists cs_products_producer_idx on cs_products (producer_id);
 
+-- Price drops by households: once a producer has tier_start_hh households, every
+-- tier_every_hh more takes tier_off off each POUND (each item, if it has no weight),
+-- up to tier_max. (tier_every_pct is the older percent-of-minimum rule, used only
+-- when tier_every_hh is 0.)
+alter table cs_producers add column if not exists tier_start_hh int not null default 0;
+alter table cs_producers add column if not exists tier_every_hh int not null default 0;
+-- weight in pounds, read from the size ("1 lb", "2 lbs", "1.5 lb"); blank for things sold by the piece
+alter table cs_products add column if not exists lbs numeric;
+create or replace function cs_product_lbs() returns trigger language plpgsql as $$
+begin
+  new.lbs := case when new.unit ~* '^[[:space:]]*[0-9]+([.][0-9]+)?[[:space:]]*(lb|lbs|pound|pounds)[[:space:]]*$'
+                  then substring(new.unit from '[0-9.]+')::numeric else null end;
+  return new;
+end $$;
+drop trigger if exists cs_product_lbs on cs_products;
+create trigger cs_product_lbs before insert or update of unit on cs_products
+  for each row execute function cs_product_lbs();
+update cs_products set unit = unit where lbs is null and unit ~* 'lb|pound';
+
 -- ─── neighbors and what they get ───────────────────────────────────
 create table if not exists cs_members (
   id uuid primary key default gen_random_uuid(),
@@ -8628,9 +8647,19 @@ language sql stable security definer set search_path = public as $$
   from cs_subs s join cs_products pr on pr.id = s.product_id join cs_members m on m.id = s.member_id
   where pr.producer_id = pid and pr.active and m.status = 'in';
 $$;
+create or replace function cs_producer_households(pid uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select count(distinct s.member_id)::int from cs_subs s join cs_products pr on pr.id = s.product_id
+    join cs_members m on m.id = s.member_id where pr.producer_id = pid and pr.active and m.status = 'in';
+$$;
+-- the current price drop, per pound (or per item without a weight)
 create or replace function cs_tier_off(pid uuid) returns numeric
 language sql stable security definer set search_path = public as $$
-  select case when p.tier_every_pct > 0 and p.tier_off > 0 and p.min_weekly > 0 then
+  select case
+  when p.tier_every_hh > 0 and p.tier_off > 0 then
+    least(case when p.tier_max > 0 then p.tier_max else 1e9 end,
+          floor(greatest(0, cs_producer_households(p.id) - p.tier_start_hh) / p.tier_every_hh::numeric) * p.tier_off)
+  when p.tier_every_pct > 0 and p.tier_off > 0 and p.min_weekly > 0 then
     least(case when p.tier_max > 0 then p.tier_max else 1e9 end,
           floor(greatest(0, cs_producer_weekly(p.id) / p.min_weekly * 100 - 100) / p.tier_every_pct) * p.tier_off)
   else 0 end
@@ -8812,9 +8841,10 @@ language sql stable security definer set search_path = public as $$
         'households', (select count(distinct s2.member_id) from cs_subs s2 join cs_products pr2 on pr2.id = s2.product_id
                         join cs_members m2 on m2.id = s2.member_id where pr2.producer_id = p.id and m2.status = 'in'),
         'tier_every_pct', p.tier_every_pct, 'tier_off', p.tier_off, 'tier_max', p.tier_max,
+        'tier_start_hh', p.tier_start_hh, 'tier_every_hh', p.tier_every_hh,
         'tier_off_now', cs_tier_off(p.id),
         'products', coalesce((select json_agg(json_build_object('id', pr.id, 'name', pr.name, 'unit', pr.unit,
-            'price', pr.price, 'byo_discount', pr.byo_discount, 'about', pr.about) order by pr.sort, pr.name)
+            'price', pr.price, 'byo_discount', pr.byo_discount, 'about', pr.about, 'lbs', pr.lbs) order by pr.sort, pr.name)
           from cs_products pr where pr.producer_id = p.id and pr.active), '[]'::json)
       ) order by p.sort, p.created_at) from cs_producers p where p.status = 'approved'), '[]'::json)
   ) from cs_settings s where s.id = 1;
@@ -8848,7 +8878,7 @@ begin
     total := 0;
     for l in
       select s.qty, s.byo, pr.id as product_id, p.id as producer_id,
-             round(greatest(0, pr.price - case when s.byo then pr.byo_discount else 0 end - cs_tier_off(p.id)), 2) as each_price
+             round(greatest(0, pr.price - case when s.byo then pr.byo_discount else 0 end - cs_tier_off(p.id) * coalesce(pr.lbs, 1)), 2) as each_price
       from cs_subs s join cs_products pr on pr.id = s.product_id join cs_producers p on p.id = pr.producer_id
       where s.member_id = m.id and pr.active and p.status = 'approved' and p.run_status = 'running'
         and (p.started_on is null or p.started_on <= p_date - cut)
