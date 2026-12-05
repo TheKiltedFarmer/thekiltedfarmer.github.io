@@ -402,13 +402,29 @@ function renderPaused(){
 function cfgRates(){const c=S.cfg||{};return{base:(+c.base_rate||25)/100,top:(+c.top_rate||30)/100,th:+c.threshold||0};}
 // One event's commission: orders paid ahead at the top rate; the rest at the base rate until the event passes the line
 function eventCommission(sales,prepaid){const r=cfgRates();sales=Math.max(0,+sales||0);prepaid=Math.min(sales,Math.max(0,+prepaid||0));const other=sales-prepaid,below=Math.max(0,Math.min(other,r.th-prepaid));return r2(prepaid*r.top+below*r.base+(other-below)*r.top);}
-function prepaidFor(eid){return r2((S.preorders||[]).filter(o=>o.event_id===eid&&o.paid&&o.status!=='cancelled').reduce((a,o)=>a+(+o.total||0),0));}
+function prepaidFor(eid){
+  const orders=(S.preorders||[]).filter(o=>o.event_id===eid&&o.paid&&o.status!=='cancelled').reduce((a,o)=>a+(+o.total||0),0);
+  // paying for your batch up front: $105 paid at the top rate covers $150 of sales
+  const e=(S.events||[]).find(x=>x.id===eid),pa=e?+e.paid_ahead||0:0,top=cfgRates().top;
+  return r2(orders+(pa>0?(top>=1?1e9:pa/(1-top)+0.005):0));
+}
+function paidIn(e){return (e.money_in!=null?+e.money_in:0)+(+e.paid_ahead||0);}
+// a batch paid for up front is yours: unsold bags stay yours, and the kitchen replaces ones you give away
+function bought(e){return +e.paid_ahead>0;}
+function batchValue(e){return r2((e.lines||[]).reduce((a,l)=>a+(+l.qty_out||0)*(+l.unit_price||0),0));}
+function heldCardHTML(){
+  const h=+S.rep.bags_held||0,o=+S.rep.bags_owed||0;if(!h&&!o)return '';
+  return '<div class="card"><h2>Your bags</h2><ul class="plain">'
+    +(h?'<li>You have <b>'+plural(h,'bag')+'</b> from batches you paid for. They’re yours to sell, or swap them for fresh at your next pickup.</li>':'')
+    +(o?'<li>The kitchen owes you <b>'+plural(o,'fresh bag')+'</b> for ones you gave away, at your next pickup.</li>':'')
+    +'</ul></div>';
+}
 function monthSummary(k){
   const ev=S.events.filter(e=>e.status==='settled'&&ym(e.event_date)===k).sort((a,b)=>a.event_date.localeCompare(b.event_date)||String(a.settled_at||'').localeCompare(String(b.settled_at||'')));
   const sales=r2(ev.reduce((a,e)=>a+(+e.sales||0),0));
   const commission=r2(ev.reduce((a,e)=>a+(+e.commission||0),0));
   const owed=r2(sales-commission);
-  const paid=r2(ev.reduce((a,e)=>a+(e.money_in!=null?+e.money_in:0),0));
+  const paid=r2(ev.reduce((a,e)=>a+paidIn(e),0));
   return{ev,sales,commission,owed,paid,left:r2(Math.max(0,owed-paid))};
 }
 function lineSold(l){
@@ -501,10 +517,10 @@ function drawNav(){
 }
 function go(v){
   S.view=v;hcStop();HC.room=null;HC.from=null;S.draft=v==='book'?S.draft:null;if(v!=='count')S.count=null;if(v!=='listing')S.ldraft=null;
-  $('hTitle').textContent={home:'Hi, '+(S.rep.name||'').split(' ')[0],events:'Your events',orders:'Pre-orders',pay:'Your pay',me:'Your account',book:S.draft&&S.draft.id?'Change booking':'Book an event',count:'Count what came back',find:'Find events',chat:'Messages',sells:'What sells',listing:S.ldraft&&S.ldraft.id?'Fix an event':'Add an event'}[v]||'Pasta Highlanders';
+  $('hTitle').textContent={home:'Hi, '+(S.rep.name||'').split(' ')[0],events:'Your events',orders:'Pre-orders',pay:'Your pay',me:'Your account',book:S.draft&&S.draft.id?'Change booking':'Book an event',count:'Count what came back',pick:'Pick up your pasta',find:'Find events',chat:'Messages',sells:'What sells',listing:S.ldraft&&S.ldraft.id?'Fix an event':'Add an event'}[v]||'Pasta Highlanders';
   $('hSub').textContent=v==='home'?'Kilted Farmers Pasta Highlander':'The Kilted Farmers';
   drawNav();
-  ({home:renderHome,events:renderEvents,orders:renderOrders,pay:renderPay,me:renderMe,book:renderBook,count:renderCount,find:renderFind,chat:renderChat,sells:renderSells,listing:renderListingForm}[v]||renderHome)();
+  ({home:renderHome,events:renderEvents,orders:renderOrders,pay:renderPay,me:renderMe,book:renderBook,count:renderCount,pick:renderPick,find:renderFind,chat:renderChat,sells:renderSells,listing:renderListingForm}[v]||renderHome)();
   window.scrollTo(0,0);
 }
 async function reload(v){try{await loadAll();}catch(e){toast(e.message,true);}go(v||S.view);}
@@ -527,16 +543,50 @@ setInterval(()=>liveRefresh(false),30000);
 const W9_URL='https://www.irs.gov/pub/irs-pdf/fw9.pdf';
 function th1099(y){return y>=2026?2000:600;}
 function yearCommission(y){return r2((S.events||[]).filter(e=>e.status==='settled'&&String(e.event_date).slice(0,4)===String(y)).reduce((a,e)=>a+(+e.commission||0),0));}
+function w9Done(){return !!(S.rep.w9_on_file||S.rep.w9_file);}
+function w9Remind(){return 'Upload your <a href="#" onclick="go(\'home\');return false;">W-9</a> before you pick up, or bring it on paper.';}
+function w9When(){const d=S.rep.w9_uploaded_at?new Date(S.rep.w9_uploaded_at):null;return d?d.toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';}
+function w9UploadHTML(){
+  return '<input type="file" id="w9File" accept="application/pdf,image/*" style="display:none" onchange="w9Upload(this)">'
+    +'<div class="btns"><a class="btn" href="'+W9_URL+'" target="_blank" rel="noopener">1. Get the W-9 (IRS)</a><button class="btn tan" id="w9Btn" onclick="$(\'w9File\').click()">2. Upload it</button></div>'
+    +'<p class="muted small" style="margin-top:8px;">Fill it out and sign it (on paper or on your phone), then upload a photo or the PDF. It goes in a private folder only the kitchen’s owners can open. No one else on the team or the site can see it. Rather not upload it? Bring it on paper to your first pickup.</p>';
+}
 function w9BannerHTML(){
   if(S.rep.w9_on_file)return '';
-  return '<div class="card" style="border-color:var(--tan-light);background:var(--tan-wash);"><h2>Bring a W-9 to your first pickup</h2>'
-    +'<p class="muted" style="color:#6d4d2c;">It’s the IRS form that gives us your legal name, address and taxpayer ID number, so we can send you a 1099 at tax time. The kitchen needs it before handing over pasta. Fill it out on paper and bring it with you. We never ask for your Social Security number on this site.</p>'
-    +'<div class="btns"><a class="btn tan" href="'+W9_URL+'" target="_blank" rel="noopener">Get the W-9 (IRS)</a></div></div>';
+  if(S.rep.w9_file)return '<div class="card"><h2>W-9 received ✓</h2><p class="muted">You uploaded it '+esc(w9When())+'. The kitchen will look it over. Sent the wrong one? <a href="#" onclick="$(\'w9File\').click();return false;">Upload it again</a>.</p><input type="file" id="w9File" accept="application/pdf,image/*" style="display:none" onchange="w9Upload(this)"></div>';
+  return '<div class="card" style="border-color:var(--tan-light);background:var(--tan-wash);"><h2>Send us your W-9</h2>'
+    +'<p class="muted" style="color:#6d4d2c;">It’s the IRS form that gives us your legal name, address and taxpayer ID number, so we can send you a 1099 at tax time. The kitchen needs it before you take pasta.</p>'
+    +w9UploadHTML()+'</div>';
+}
+async function w9Upload(input){
+  const f=input.files&&input.files[0];if(!f)return;
+  const btn=$('w9Btn');
+  const ok=/^(application\/pdf|image\/)/.test(f.type||'')||/\.(pdf|jpe?g|png|heic|heif|webp)$/i.test(f.name||'');
+  if(!ok){alert('That needs to be a PDF or a photo.');input.value='';return;}
+  if(f.size>10*1024*1024){alert('That file is over 10 MB. Try a smaller photo or a PDF.');input.value='';return;}
+  const ext=((f.name||'').match(/\.([a-z0-9]+)$/i)||[,f.type==='application/pdf'?'pdf':'jpg'])[1].toLowerCase();
+  const path=S.rep.id+'/w9-'+Date.now()+'.'+ext;
+  if(btn){btn.disabled=true;btn.textContent='Uploading…';}
+  try{
+    const put=async()=>fetch(SUPABASE_URL+'/storage/v1/object/highlander-w9/'+path,{method:'POST',
+      headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+S.auth.access_token,'Content-Type':f.type||'application/octet-stream','x-upsert':'false'},body:f});
+    let res=await put();
+    if(res.status===401&&await refresh())res=await put();
+    if(!res.ok){let m='';try{const d=await res.json();m=d.message||d.error||'';}catch(e){}throw new Error(m||('Upload failed ('+res.status+')'));}
+    await rpc('kf_rep_w9_uploaded',{p_path:path});
+    S.rep.w9_file=path;S.rep.w9_uploaded_at=new Date().toISOString();
+    alert('Got it. Your W-9 is uploaded. The kitchen will look it over.');
+    go(S.view||'home');
+  }catch(e){
+    alert(/bucket|not found|kf_rep_w9_uploaded|schema cache/i.test(e.message)?'Uploads aren’t switched on yet. Bring your W-9 on paper for now, and let the kitchen know.':'That didn’t upload: '+e.message);
+    if(btn){btn.disabled=false;btn.textContent='2. Upload it';}
+  }
+  input.value='';
 }
 function taxCardHTML(){
   const y=new Date().getFullYear(),earned=yearCommission(y),th=th1099(y);
   return '<div class="card"><h2>Taxes</h2><ul class="plain">'
-    +'<li>W-9: '+(S.rep.w9_on_file?'<b>on file</b>'+(S.rep.w9_date?' since '+esc((parseISO(S.rep.w9_date)||new Date()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})):''):'<b>still needed</b>. <a href="'+W9_URL+'" target="_blank" rel="noopener">Get the form</a> and bring it to your next pickup.')+'</li>'
+    +'<li>W-9: '+(S.rep.w9_on_file?'<b>on file</b>'+(S.rep.w9_date?' since '+esc((parseISO(S.rep.w9_date)||new Date()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})):''):S.rep.w9_file?'<b>uploaded</b> '+esc(w9When())+', waiting for the kitchen to check it':'<b>still needed</b>.'+w9UploadHTML())+'</li>'
     +'<li>You’ve kept <b>'+fmt(earned)+'</b> in commission so far in '+y+'. '+(earned>=th?'That’s over '+fmt0(th)+', so you’ll get a <b>1099-NEC</b> from us by January 31.':'If you keep '+fmt0(th)+' or more in a year, you’ll get a <b>1099-NEC</b> from us by January 31.')+'</li>'
     +'<li>Nothing is taken out for taxes. You’re self-employed for this, so set some of each payout aside. Many people save 20–30%. A tax preparer can tell you what’s right for you.</li></ul></div>';
 }
@@ -616,7 +666,7 @@ function calcDraw(){
 function renderHome(){
   const k=ym(today()),m=monthSummary(k),r=cfgRates(),c=S.cfg;
   const best=m.ev.reduce((a,e)=>Math.max(a,+e.sales||0),0);
-  let h=hcHomeCard()+w9BannerHTML()+'<div class="card"><h2>'+monthName(k)+'</h2>'
+  let h=hcHomeCard()+pickHomeCard()+w9BannerHTML()+heldCardHTML()+'<div class="card"><h2>'+monthName(k)+'</h2>'
     +'<div class="stats"><div class="stat"><div class="l">You’ve sold</div><div class="v">'+fmt0(m.sales)+'</div><div class="s">settled this month</div></div>'
     +'<div class="stat"><div class="l">You’ve earned</div><div class="v">'+fmt0(m.commission)+'</div><div class="s">'+(m.sales?Math.round(m.commission/m.sales*1000)/10+'% overall':'commission')+'</div></div></div>'
     +(best?'<div class="meter'+(best>=r.th?' done':'')+'"><i style="width:'+Math.min(100,Math.round(best/r.th*100))+'%"></i></div><div class="meter-cap"><span>Best event this month: '+fmt0(best)+'</span><span>'+fmt0(r.th)+' → '+c.top_rate+'%</span></div>':'')
@@ -797,19 +847,24 @@ function eventCard(e){
   if(e.status==='settled'){
     h+='<div class="lines"><div><span>Sold</span><b>'+fmt(e.sales)+'</b></div><div><span>You earned</span><b>'+fmt(e.commission)+'</b></div>'
       +'<div><span>Owed to the kitchen</span><b>'+fmt(r2((+e.sales||0)-(+e.commission||0)))+'</b></div>'
-      +'<div><span>Paid in</span><b>'+(e.money_in!=null?fmt(e.money_in):'Not yet')+'</b></div></div>';
+      +(+e.paid_ahead>0?'<div><span>Paid up front</span><b>'+fmt(e.paid_ahead)+'</b></div>':'')
+      +'<div><span>Paid in</span><b>'+(e.money_in!=null?fmt(e.money_in):(+e.paid_ahead>0?'—':'Not yet'))+'</b></div></div>'
+      +(bought(e)?'<div class="msg info">You paid for this batch up front, so you earned the full '+(S.cfg.top_rate||30)+'% on all of it.'+((e.lines||[]).some(l=>+l.qty_back)?' Bags you didn’t sell are yours to keep selling or swap for fresh.':'')+'</div>':'')
+      +(paidIn(e)-((+e.sales||0)-(+e.commission||0))>0.004?'<div class="msg info">You paid '+fmt(r2(paidIn(e)-((+e.sales||0)-(+e.commission||0))))+' more than you owed. It comes off your next batch.</div>':'');
   }else if(e.status==='requested'&&+e.bags_wanted>0&&!(e.lines||[]).some(l=>+l.qty_requested>0)){
     h+='<div class="lines"><div><span>You asked for</span><b>'+plural(+e.bags_wanted,'bag')+'</b></div><div><span>Worth about</span><b>'+fmt0(Math.round(+e.bags_wanted*avgBagPrice(e.zone)))+' if it all sells</b></div></div>'
-      +'<p class="muted small" style="margin-top:8px;">The kitchen packs a mix of what it made that week. You’ll see every bag when you pick up at '+KITCHEN+'.'+(!S.rep.w9_on_file?' Bring your filled-out <a href="'+W9_URL+'" target="_blank" rel="noopener">W-9</a> with you.':'')+'</p>';
+      +'<p class="muted small" style="margin-top:8px;">The kitchen packs a mix of what it made that week. You’ll see every bag when you pick up at '+KITCHEN+'.'+(!w9Done()?' '+w9Remind():'')+'</p>';
     if(e.team_note)h+='<div class="msg info">From the kitchen: '+esc(e.team_note)+'</div>';
   }else if(e.status!=='cancelled'){
     const field=e.status==='requested'?'qty_requested':'qty_out';
     h+='<div class="lines">'+(e.lines||[]).map(l=>'<div><span>'+esc(l.product_name)+'</span><span>'+(+l[field]||0)+(e.status==='returning'&&l.qty_back_reported!=null?' out · '+l.qty_back_reported+' back':'')+' × '+fmt0(l.unit_price)+'</span></div>').join('')
       +'<div style="border-top:1px solid var(--cream-dark);margin-top:4px;padding-top:4px;"><span>'+plural(eventBags(e,field),'bag')+'</span><b>'+fmt(eventValue(e,field))+' if it all sells</b></div></div>';
-    if(st[2])h+='<p class="muted small" style="margin-top:8px;">'+st[2]+(e.status==='requested'&&!S.rep.w9_on_file?' Bring your filled-out <a href="'+W9_URL+'" target="_blank" rel="noopener">W-9</a> with you.':'')+'</p>';
+    if(bought(e))h+='<div class="msg info">You paid '+fmt(e.paid_ahead)+' up front, so this batch is yours and you earn the full '+(S.cfg.top_rate||30)+'% on all of it. Bags you don’t sell stay yours to sell later or swap for fresh at your next pickup, and any you give away, the kitchen replaces.</div>';
+    if(st[2])h+='<p class="muted small" style="margin-top:8px;">'+st[2]+(e.status==='requested'&&!w9Done()?' '+w9Remind():'')+'</p>';
     if(e.team_note)h+='<div class="msg info">From the kitchen: '+esc(e.team_note)+'</div>';
   }
   const b=[];
+  if(e.status==='requested')b.push('<button class="btn sm primary" onclick="startPick(\''+e.id+'\')">📦 Pick up my pasta</button>');
   if(e.status==='requested'){if(e.kind!=='direct')b.push('<button class="btn sm soft" onclick="editBooking(\''+e.id+'\')">Change</button>');b.push('<button class="btn sm danger" onclick="cancelBooking(\''+e.id+'\')">'+(e.kind==='direct'?'Cancel pickup':'Cancel event')+'</button>');}
   if(e.status==='out'||e.status==='returning')b.push('<button class="btn sm primary" onclick="startCount(\''+e.id+'\')">'+(e.status==='out'?'Count what came back':'Change my count')+'</button>');
   if(e.status==='out'&&e.kind!=='direct')b.push('<button class="btn sm danger" onclick="calledOff(\''+e.id+'\')">Event called off</button>');
@@ -932,6 +987,119 @@ async function saveBooking(){
 }
 
 // ─── count what came back ───
+// ─── Pick up your own pasta at the kitchen ───
+// The Highlander picks from what's on the shelf right now; the bags come off the kitchen's Inventory.
+const PICK={id:null,stock:null,qty:{},extra:[],pay:false,method:'Venmo',err:''};
+function pickable(){return (S.events||[]).filter(e=>e.status==='requested').sort((a,b)=>String(a.event_date).localeCompare(String(b.event_date)));}
+function pickHomeCard(){
+  const ev=pickable()[0];if(!ev)return '';
+  return '<div class="card"><h2>At the kitchen?</h2><p class="muted">Pick your own pasta off the shelf for <b>'+esc(ev.name)+'</b> ('+esc(dayLabel(ev.event_date))+'). Tap in what you take and it’s checked out to you.</p>'
+    +'<div class="btns"><button class="btn primary full" onclick="startPick(\''+ev.id+'\')">📦 Pick up my pasta</button></div></div>';
+}
+async function startPick(id){
+  const e=S.events.find(x=>x.id===id);if(!e)return;
+  PICK.id=id;PICK.qty={};PICK.extra=[];PICK.pay=false;PICK.err='';PICK.stock=null;
+  (e.lines||[]).forEach(l=>{if(+l.qty_requested>0&&l.product_id)PICK.qty[l.product_id]=+l.qty_requested;});
+  go('pick');
+  try{const r=await rpc('kf_hl_stock');PICK.stock=Array.isArray(r)?r:[];}
+  catch(x){PICK.stock=[];PICK.err=/kf_hl_stock|schema cache|function/i.test(x.message)?'Picking your own pasta isn’t switched on yet. Ask the kitchen.':x.message;}
+  // keep only what's on the shelf, and never more than is there
+  (PICK.stock||[]).forEach(p=>{if(PICK.qty[p.product_id]>p.on_hand)PICK.qty[p.product_id]=p.on_hand;});
+  Object.keys(PICK.qty).forEach(k=>{if(!(PICK.stock||[]).some(p=>p.product_id===k))delete PICK.qty[k];});
+  if(S.view==='pick')renderPick();
+}
+function pickEvent(){return S.events.find(x=>x.id===PICK.id);}
+function renderPick(){
+  const e=pickEvent();if(!e){go('events');return;}
+  const list=pickable();
+  let h='<div class="card"><h2>Pick up your pasta</h2>'
+    +(list.length>1?'<label class="small muted" for="pickEv">For</label><select id="pickEv" style="width:100%;margin:4px 0 10px;" onchange="startPick(this.value)">'+list.map(x=>'<option value="'+x.id+'"'+(x.id===e.id?' selected':'')+'>'+esc(x.name)+' · '+esc(dayLabel(x.event_date))+'</option>').join('')+'</select>'
+      :'<p class="muted">For <b>'+esc(e.name)+'</b>, '+esc(dayLabel(e.event_date))+(e.zone==='far'?' (farther out, +'+fmt0(S.cfg.far_add)+' a bag)':'')+'.</p>');
+  if(!w9Done()){
+    h+='<div class="msg err" style="display:block;">The kitchen needs your W-9 before you take pasta.</div>'+w9UploadHTML()+'</div>';
+    $('app').innerHTML=h;return;
+  }
+  if(PICK.stock===null){$('app').innerHTML=h+'<div class="loading">Checking the shelf…</div></div>';return;}
+  if(PICK.err){$('app').innerHTML=h+'<div class="msg err" style="display:block;">'+esc(PICK.err)+'</div><div class="btns"><button class="btn soft full" onclick="go(\'events\')">Back</button></div></div>';return;}
+  const want=+e.bags_wanted||0;
+  h+='<p class="muted small">Tap in how many of each you’re taking. The number on each is what the kitchen has on the shelf.'+(want?' You planned on about <b>'+plural(want,'bag')+'</b>.':'')+'</p>';
+  if(want)h+='<div class="btns" style="margin-top:4px;"><button class="btn sm soft" onclick="pickFill()">Fill '+want+' for me</button><button class="btn sm soft" onclick="pickClear()">Clear</button></div>';
+  const shelf=PICK.stock.filter(p=>p.on_hand>0),gone=PICK.stock.filter(p=>!(p.on_hand>0));
+  if(!shelf.length)h+='<div class="card empty">Nothing’s on the shelf list right now. Ask the kitchen.</div>';
+  let line='';
+  shelf.forEach(p=>{
+    if(p.line!==line){line=p.line;h+='<div class="section-t" style="margin-top:12px;">'+esc(lineName(line))+' · '+fmt0(priceFor(line,e.zone))+'</div>';}
+    h+='<div class="prod"><div class="prod-main"><div class="prod-name">'+esc(p.name)+'</div><div class="prod-sub">'+p.on_hand+' on the shelf</div></div>'
+      +stepper('pk_'+p.product_id,PICK.qty[p.product_id]||0,'pickSet(\''+p.product_id+'\',VAL)')+'</div>';
+  });
+  if(gone.length)h+='<p class="muted small" style="margin-top:8px;">Out right now: '+gone.map(p=>esc(p.name)).join(', ')+'.</p>';
+  // flavors that aren't on the list yet
+  const lines=Object.keys((S.cfg&&S.cfg.prices)||{handmade:1});
+  PICK.extra.forEach((x,i)=>{
+    h+='<div class="prod" style="flex-wrap:wrap;gap:8px;"><div class="prod-main" style="min-width:180px;">'
+      +'<input id="px_n'+i+'" type="text" maxlength="60" placeholder="Flavor name, like Jalapeño Cheddar Fettuccini" value="'+esc(x.name)+'" oninput="PICK.extra['+i+'].name=this.value" style="width:100%;">'
+      +'<select style="width:100%;margin-top:6px;" onchange="PICK.extra['+i+'].line=this.value;drawPickTotal()">'+lines.map(l=>'<option value="'+esc(l)+'"'+(l===x.line?' selected':'')+'>'+esc(lineName(l))+' · '+fmt0(priceFor(l,e.zone))+'</option>').join('')+'</select></div>'
+      +'<div style="display:flex;gap:6px;align-items:center;">'+stepper('px_q'+i,x.qty||0,'pickExtraQty('+i+',VAL)')+'<button type="button" class="link" aria-label="Remove" onclick="PICK.extra.splice('+i+',1);renderPick()">✕</button></div></div>';
+  });
+  h+='<div class="btns" style="margin-top:8px;"><button class="btn sm soft" onclick="pickAddExtra()">+ A flavor that’s not listed</button></div>'
+    +(PICK.extra.length?'<p class="muted small" style="margin-top:4px;">The kitchen gets a note that you added it, and it’s on the list for next time.</p>':'');
+  h+='<div id="pickTotal"></div>'
+    +'<label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;text-transform:none;letter-spacing:0;font-size:15px;font-weight:400;color:inherit;"><input type="checkbox" style="width:auto;margin-top:3px;" id="pickPay"'+(PICK.pay?' checked':'')+' onchange="PICK.pay=this.checked;drawPickTotal()"> <span>I’m paying for this batch now <span class="muted small">(earns you the full '+(S.cfg.top_rate||30)+'% on all of it)</span></span></label>'
+    +'<div id="pickPayBox"></div>'
+    +'<div class="msg err" id="pickMsg"></div>'
+    +'<div class="btns"><button class="btn primary full" id="pickBtn" onclick="pickSubmit()">Check out these bags</button><button class="btn soft full" onclick="go(\'events\')">Back</button></div></div>';
+  $('app').innerHTML=h;drawPickTotal();
+}
+function pickSet(pid,v){
+  const p=(PICK.stock||[]).find(x=>x.product_id===pid);if(!p)return;
+  if(v>p.on_hand){v=p.on_hand;const i=$('pk_'+pid);if(i)i.value=v;toast('Only '+p.on_hand+' on the shelf');}
+  if(v>0)PICK.qty[pid]=v;else delete PICK.qty[pid];drawPickTotal();
+}
+function pickClear(){PICK.qty={};PICK.extra=[];renderPick();}
+function pickAddExtra(){PICK.extra.push({name:'',line:'handmade',qty:1});renderPick();const i=$('px_n'+(PICK.extra.length-1));if(i)i.focus();}
+function pickExtraQty(i,v){if(PICK.extra[i]){PICK.extra[i].qty=v;drawPickTotal();}}
+// spread the bags they planned across what's on the shelf, leaning toward their best sellers
+function pickFill(){
+  const e=pickEvent(),want=+e.bags_wanted||0;const shelf=(PICK.stock||[]).filter(p=>p.on_hand>0);if(!want||!shelf.length)return;
+  let st={};try{st=Object.fromEntries((sellStats(sellEvents())||[]).map(x=>[x.name,x.rate||0]));}catch(x){}
+  const w=p=>p.on_hand*(1+((st[p.name]||0)>0.6?1:0));
+  const tot=shelf.reduce((a,p)=>a+w(p),0),q={};let left=Math.min(want,shelf.reduce((a,p)=>a+p.on_hand,0));
+  shelf.forEach(p=>{q[p.product_id]=Math.min(p.on_hand,Math.floor(left*w(p)/tot));});
+  let used=Object.values(q).reduce((a,b)=>a+b,0);
+  for(const p of shelf.slice().sort((a,b)=>w(b)-w(a))){if(used>=left)break;if(q[p.product_id]<p.on_hand){q[p.product_id]++;used++;}}
+  PICK.qty={};Object.keys(q).forEach(k=>{if(q[k]>0)PICK.qty[k]=q[k];});renderPick();
+}
+function pickTotals(){
+  const e=pickEvent();let bags=0,val=0;
+  (PICK.stock||[]).forEach(p=>{const n=PICK.qty[p.product_id]||0;bags+=n;val+=n*priceFor(p.line,e.zone);});
+  PICK.extra.forEach(x=>{const n=+x.qty||0;bags+=n;val+=n*priceFor(x.line,e.zone);});
+  const top=+(S.cfg.top_rate||30);return{bags,val:r2(val),due:r2(val*(1-top/100)),top};
+}
+function drawPickTotal(){
+  const t=pickTotals(),box=$('pickTotal');if(!box)return;
+  box.innerHTML='<div class="total-bar"><div><div class="s">'+plural(t.bags,'bag')+'</div><div class="big">'+fmt0(t.val)+'</div></div><div style="text-align:right;"><div class="s">if it all sells</div><div class="big" style="font-size:16px;">you keep '+(PICK.pay?'':'about ')+fmt0(PICK.pay?t.val*t.top/100:eventCommission(t.val,prepaidFor(PICK.id)))+'</div></div></div>';
+  const pb=$('pickPayBox');if(!pb)return;
+  pb.innerHTML=PICK.pay?'<div class="msg info" style="display:block;">Pay the kitchen <b>'+fmt(t.due)+'</b> now ('+fmt(t.val)+' less your '+t.top+'%). The batch is yours: bags you don’t sell stay yours to sell later or swap for fresh at your next pickup, and any you give away, the kitchen replaces.</div>'
+    +'<label class="small muted" for="pickMethod">How you’re paying</label><select id="pickMethod" style="width:100%;margin-top:4px;" onchange="PICK.method=this.value">'+['Venmo','Cash','Check','Zelle','Card'].map(m=>'<option'+(m===PICK.method?' selected':'')+'>'+m+'</option>').join('')+'</select>':'';
+}
+async function pickSubmit(){
+  const e=pickEvent(),t=pickTotals(),btn=$('pickBtn'),msg=$('pickMsg');
+  if(!t.bags){msg.textContent='Tap in at least one bag.';msg.style.display='block';return;}
+  const bad=PICK.extra.find(x=>+x.qty>0&&String(x.name||'').trim().length<3);
+  if(bad){msg.textContent='Type the name of the flavor you’re adding, or take it off with ✕.';msg.style.display='block';return;}
+  if(!confirm('Check out '+plural(t.bags,'bag')+' for '+e.name+(PICK.pay?', paying '+fmt(t.due)+' by '+PICK.method:'')+'?'))return;
+  btn.disabled=true;btn.textContent='Checking out…';msg.style.display='none';
+  try{
+    const items=Object.keys(PICK.qty).filter(k=>PICK.qty[k]>0).map(k=>({product_id:k,qty:PICK.qty[k]}))
+      .concat(PICK.extra.filter(x=>+x.qty>0).map(x=>({name:String(x.name).trim(),line:x.line,qty:+x.qty})));
+    await rpc('kf_hl_pick_up',{p_event:e.id,p_items:items,p_pay:PICK.pay?{amount:t.due,method:PICK.method}:null});
+    toast(plural(t.bags,'bag')+' checked out to you. Have a great market!');
+    await reload('events');
+  }catch(x){
+    msg.textContent=x.message;msg.style.display='block';btn.disabled=false;btn.textContent='Check out these bags';
+    if(/left of/.test(x.message)){try{PICK.stock=await rpc('kf_hl_stock');}catch(y){}}
+  }
+}
 function startCount(id){
   const e=S.events.find(x=>x.id===id);if(!e)return;
   S.count={id,back:{},given:{},note:e.given_note||''};(e.lines||[]).forEach(l=>{S.count.back[l.id]=l.qty_back_reported!=null?+l.qty_back_reported:0;S.count.given[l.id]=+l.qty_given_reported||0;});
@@ -939,17 +1107,18 @@ function startCount(id){
 }
 function renderCount(){
   const c=S.count,e=c&&S.events.find(x=>x.id===c.id);if(!e){go('events');return;}
-  let h='<div class="card"><h2>'+esc(e.name)+'</h2><p class="muted">'+esc(dayLabel(e.event_date))+'. Count the bags you’re bringing back for each kind, and any you gave away or traded. We’ll work out what sold.</p>';
+  const own=bought(e);
+  let h='<div class="card"><h2>'+esc(e.name)+'</h2><p class="muted">'+esc(dayLabel(e.event_date))+'. '+(own?'This batch is yours (you paid up front), so this count is for your records and your best-sellers. Count the bags you still have, and any you gave away or traded so the kitchen can replace them.':'Count the bags you’re bringing back for each kind, and any you gave away or traded. We’ll work out what sold.')+'</p>';
   (e.lines||[]).forEach(l=>{
     h+='<div class="prod" style="flex-wrap:wrap;"><div class="prod-main"><div class="prod-name">'+esc(l.product_name)+'</div><div class="prod-sub">Took '+l.qty_out+' · '+fmt0(l.unit_price)+' each</div></div>'
       +'<div style="display:flex;gap:10px;">'
-      +'<div style="text-align:center;"><div class="small muted" style="margin-bottom:3px;">coming back</div>'+stepper('b_'+l.id,c.back[l.id]||0,'setBack(\''+l.id+'\',VAL)')+'</div>'
+      +'<div style="text-align:center;"><div class="small muted" style="margin-bottom:3px;">'+(own?'still have':'coming back')+'</div>'+stepper('b_'+l.id,c.back[l.id]||0,'setBack(\''+l.id+'\',VAL)')+'</div>'
       +'<div style="text-align:center;"><div class="small muted" style="margin-bottom:3px;">given or traded</div>'+stepper('g_'+l.id,c.given[l.id]||0,'setGiven(\''+l.id+'\',VAL)')+'</div>'
       +'</div></div>';
   });
   h+='<label class="small muted" for="cNote" style="display:block;margin-top:12px;">Gave some away or traded with another vendor? Who with, and what for? (optional)</label>'
     +'<textarea id="cNote" rows="2" style="width:100%;box-sizing:border-box;margin-top:4px;" placeholder="Traded 2 for a loaf of bread at Mill St Bakery" oninput="S.count.note=this.value">'+esc(c.note||'')+'</textarea>'
-    +'<p class="muted small" style="margin-top:4px;">Trading with other vendors is encouraged. Bags you give away or trade aren’t sales, so you don’t owe the kitchen for them.</p>';
+    +'<p class="muted small" style="margin-top:4px;">Trading with other vendors is encouraged. '+(own?'The kitchen replaces bags you give away or trade at your next pickup.':'Bags you give away or trade aren’t sales, so you don’t owe the kitchen for them.')+'</p>';
   h+='<div id="countTotal"></div><div class="msg err" id="cMsg"></div><div class="btns"><button class="btn primary full" id="cBtn" onclick="sendCount()">Send my count</button><button class="btn soft full" onclick="go(\'events\')">Back</button></div></div>';
   $('app').innerHTML=h;drawCountTotal();
 }
@@ -959,9 +1128,11 @@ function setGiven(lid,v){const e=S.events.find(x=>x.id===S.count.id),l=e&&(e.lin
 function drawCountTotal(){
   const e=S.events.find(x=>x.id===S.count.id);let sold=0,val=0,given=0;
   (e.lines||[]).forEach(l=>{const g=S.count.given[l.id]||0;given+=g;const s=Math.max(0,(+l.qty_out||0)-(S.count.back[l.id]||0)-g);sold+=s;val+=s*(+l.unit_price||0);});
+  const own=bought(e);if(own)val=batchValue(e);
   const earn=eventCommission(val,prepaidFor(e.id));
-  $('countTotal').innerHTML='<div class="total-bar"><div><div class="s">'+plural(sold,'bag')+' sold</div><div class="big">'+fmt0(val)+'</div></div><div style="text-align:right;"><div class="s">you keep about</div><div class="big">'+fmt0(earn)+'</div></div></div>'
-    +'<p class="muted small" style="margin-top:8px;">Bring the kitchen '+fmt(r2(val-earn))+' (sales minus your commission) along with the unsold bags.'+(given?' The '+plural(given,'bag')+' you gave away or traded don’t count.':'')+' The kitchen confirms the count when you drop off.</p>';
+  $('countTotal').innerHTML='<div class="total-bar"><div><div class="s">'+plural(sold,'bag')+' sold'+(own?' · your batch':'')+'</div><div class="big">'+fmt0(val)+'</div></div><div style="text-align:right;"><div class="s">you keep'+(own?'':' about')+'</div><div class="big">'+fmt0(earn)+'</div></div></div>'
+    +'<p class="muted small" style="margin-top:8px;">'+(own?(val-earn-(+e.paid_ahead)>0.004?'You paid '+fmt(e.paid_ahead)+' up front; the batch comes to '+fmt(r2(val-earn))+', so you still owe the kitchen '+fmt(r2(val-earn-(+e.paid_ahead)))+'.':'Paid in full up front. Nothing to bring, and the bags you still have are yours.'+(given?' The kitchen will replace the '+plural(given,'bag')+' you gave away or traded.':''))
+      :'Bring the kitchen '+fmt(r2(val-earn))+' (sales minus your commission) along with the unsold bags.'+(given?' The '+plural(given,'bag')+' you gave away or traded don’t count.':'')+' The kitchen confirms the count when you drop off.')+'</p>';
 }
 async function sendCount(){
   const btn=$('cBtn');btn.disabled=true;btn.textContent='Sending…';
@@ -1029,6 +1200,7 @@ function renderPay(){
     +'<li>You keep <b>'+c.base_rate+'%</b> of what you sell at each event, up to <b>'+fmt0(c.threshold)+'</b>.</li>'
     +'<li>Sell past '+fmt0(c.threshold)+' at one event and you keep <b>'+c.top_rate+'%</b> of everything over it. Each event (or kitchen pickup of direct orders) counts on its own.</li>'
     +'<li>Orders customers pay you for ahead always earn <b>'+c.top_rate+'%</b>, so turning on pay-ahead helps you too.</li>'
+    +'<li>Want the top rate on everything? Pay for your batch when you pick it up (that’s '+(100-c.top_rate)+'% of what it sells for) and you earn <b>'+c.top_rate+'%</b> on all of it, no matter how big the event. The batch is yours: bags you don’t sell stay yours to sell later or swap for fresh at your next pickup, and any you give away, the kitchen replaces.</li>'
     +'<li>Events farther than about '+esc(c.local_miles)+' miles sell for '+fmt0(c.far_add)+' more a bag, so your cut grows too.</li>'
     +'<li>Keep your commission out of the cash you collect, and bring the rest to the kitchen with any unsold bags.</li></ul></div>';
   $('app').innerHTML=h;calcDraw();

@@ -9421,13 +9421,24 @@ function repMonth(repId,k){
   const sales=r2(ev.reduce((a,e)=>a+(+e.sales||0),0)),commission=r2(ev.reduce((a,e)=>a+(+e.commission||0),0));
   return{ev,sales,commission};
 }
-function repOwes(e){return e.status==='settled'?r2(Math.max(0,(+e.sales||0)-(+e.commission||0)-(e.money_in!=null?+e.money_in:0))):0;}
-// One event's commission (same rule as the database): paid-ahead orders at the top rate,
+function repPaidIn(e){return (e.money_in!=null?+e.money_in:0)+(+e.paid_ahead||0);}
+function repOwes(e){return e.status==='settled'?r2(Math.max(0,(+e.sales||0)-(+e.commission||0)-repPaidIn(e))):0;}
+// A batch paid for up front is the Highlander's: the whole batch is the sale, unsold bags stay theirs
+// (to sell later or swap for fresh at the next restock) and the kitchen replaces bags they give away.
+function repBought(e){return +e.paid_ahead>0;}
+function repBatchValue(e){return r2((e.lines||[]).reduce((a,l)=>a+(+l.qty_out||0)*(+l.unit_price||0),0));}
+// paid more than the batch came to: comes off their next batch
+function repCredit(e){return e.status==='settled'?r2(Math.max(0,repPaidIn(e)-((+e.sales||0)-(+e.commission||0)))):0;}
+// paying $X up front at the top rate covers X / (1 - top) in sales at the top rate (same as the database)
+function repAheadCover(ev){const top=((REPS.cfg||{}).top_rate||30)/100,pa=+ev.paid_ahead||0;return pa>0?(top>=1?1e9:pa/(1-top)+0.005):0;}
+// the Highlander checked the bags out themselves from their phone
+function repSelfPick(e){return /\(self pickup\)$/.test(String(e.out_by||''));}
+// One event's commission (same rule as the database): paid-ahead orders and batches paid for up front at the top rate,
 // the rest at the base rate until the event passes the threshold in sales
 function repEstCommission(ev,sales){
   const c=REPS.cfg||{},base=(+c.base_rate||25)/100,top=(+c.top_rate||30)/100,th=+c.threshold||0;
   sales=Math.max(0,+sales||0);
-  const pre=Math.min(sales,REPS.preorders.filter(o=>o.event_id===ev.id&&o.paid&&o.status!=='cancelled').reduce((a,o)=>a+(+o.total||0),0));
+  const pre=Math.min(sales,REPS.preorders.filter(o=>o.event_id===ev.id&&o.paid&&o.status!=='cancelled').reduce((a,o)=>a+(+o.total||0),0)+repAheadCover(ev));
   const other=sales-pre,below=Math.max(0,Math.min(other,th-pre));
   return r2(pre*top+below*base+(other-below)*top);
 }
@@ -9878,11 +9889,11 @@ function repEventRow(e){
   const r=repById(e.rep_id),st=REP_STATUS[e.status]||['','rp-chip'];
   const pre=repPreorders(e.id),bags=repEventBags(e);
   let right='';
-  if(e.status==='settled')right='<div class="bk-amt in">'+fmt(e.sales)+'</div>'+(repOwes(e)>0?'<div class="bk-sub" style="color:var(--red);font-weight:700;">owes '+fmt(repOwes(e))+'</div>':'<div class="bk-sub">paid up</div>');
+  if(e.status==='settled')right='<div class="bk-amt in">'+fmt(e.sales)+'</div>'+(repOwes(e)>0?'<div class="bk-sub" style="color:var(--red);font-weight:700;">owes '+fmt(repOwes(e))+'</div>':repCredit(e)>0?'<div class="bk-sub" style="color:var(--tan);font-weight:700;">paid '+fmt(repCredit(e))+' extra</div>':'<div class="bk-sub">paid up</div>');
   else right='<div class="bk-amt">'+bags+' <small style="font-family:inherit;font-weight:400;font-size:12px;color:var(--mid);">bags</small></div>';
   return '<div class="bk-row" onclick="openRepEvent(\''+e.id+'\')"><div class="rp-date"><span>'+esc((parseISO(e.event_date)||new Date()).toLocaleDateString('en-US',{month:'short'}))+'</span><b>'+((parseISO(e.event_date)||new Date()).getDate())+'</b></div>'
     +'<div class="bk-main"><div class="bk-payee">'+(e.kind==='direct'?'Kitchen pickup · ':'')+esc(e.name)+'</div><div class="bk-sub">'+esc(r.name)+(e.kind==='direct'?' · for orders they’ll deliver':(e.city?' · '+esc(e.city):'')+(e.zone==='far'?' · farther out':'')+(+e.attendance>0?' · ~'+(+e.attendance).toLocaleString('en-US')+' people':''))+'</div>'
-    +'<div style="margin-top:3px;"><span class="'+st[1]+'">'+st[0]+'</span>'+(pre.length?' <span class="rp-chip green">'+pre.length+' pre-order'+(pre.length===1?'':'s')+'</span>':'')+'</div></div>'
+    +'<div style="margin-top:3px;"><span class="'+st[1]+'">'+st[0]+'</span>'+(repSelfPick(e)&&e.status!=='settled'?' <span class="rp-chip">picked up themselves</span>':'')+(repBought(e)&&e.status!=='settled'?' <span class="rp-chip green">paid up front</span>':'')+(pre.length?' <span class="rp-chip green">'+pre.length+' pre-order'+(pre.length===1?'':'s')+'</span>':'')+'</div></div>'
     +'<div style="text-align:right;">'+right+'</div></div>';
 }
 function repEventsHTML(){
@@ -9918,7 +9929,8 @@ async function openRepEvent(id){
   let h='<div class="rp-meta"><span class="'+st[1]+'">'+st[0]+'</span> <b>'+esc(r.name)+'</b>'+(r.phone?' · <a href="tel:'+esc(String(r.phone).replace(/[^\d+]/g,''))+'">'+esc(r.phone)+'</a>':'')
     +'<div class="bk-sub">'+esc(prettyDate(e.event_date))+(e.start_time?' · '+esc(e.start_time):'')+(e.place||e.city?' · '+esc([e.place,e.city].filter(Boolean).join(', ')):'')+'</div>'
     +repDetailsKV(e)
-    +(e.rep_note?'<div class="rp-note">“'+esc(e.rep_note)+'”</div>':'')+'</div>';
+    +(e.rep_note?'<div class="rp-note">“'+esc(e.rep_note)+'”</div>':'')
+    +(e.out_at&&e.status!=='requested'?'<div class="bk-sub">'+(repSelfPick(e)?'📱 '+esc(r.name.split(' ')[0])+' picked up and checked out these bags themselves':'Handed out by '+esc(e.out_by||'the kitchen'))+', '+esc(new Date(e.out_at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'.</div>':'')+'</div>';
   const pre=repPreorders(e.id),need=repPreorderNeeds(pre);
   if(pre.length&&e.status!=='settled')h+='<div class="rp-pre">'+(e.kind==='direct'?'For '+pre.length+' customer order'+(pre.length===1?'':'s')+': ':'Pre-ordered: ')+''+Object.values(need).map(n=>'<b>'+n.qty+'</b> '+esc(n.name)).join(', ')+'</div>';
   if(e.status==='requested')h+=repHandoverHTML(e);
@@ -9954,7 +9966,9 @@ function repHandRows(e){
 }
 function repHandoverHTML(e){
   const rr=repById(e.rep_id);
-  let h=rr.w9_on_file?'':'<div class="rp-w9"><b>No W-9 on file for '+esc(rr.name)+' yet.</b> Get a filled-out W-9 before handing over pasta, so you can send them a 1099 at tax time. Keep the form itself on paper or in your tax software.'
+  let h=rr.w9_on_file?'':rr.w9_file?'<div class="rp-w9"><b>'+esc(rr.name.split(' ')[0])+' uploaded a W-9 '+esc(prettyDate(String(rr.w9_uploaded_at||'').slice(0,10)))+'.</b> <button class="link-btn" onclick="repViewW9(\''+rr.id+'\')">Open it</button> and check the name, address, tax ID and signature are filled in.'
+    +'<label class="rp-w9-ok"><input type="checkbox" id="rpW9"> It’s filled out right</label></div>'
+    :'<div class="rp-w9"><b>No W-9 on file for '+esc(rr.name)+' yet.</b> They can upload it from their Highlander page, or bring it on paper. You need it before handing over pasta, so you can send them a 1099 at tax time.'
     +'<label class="rp-w9-ok"><input type="checkbox" id="rpW9"> I got their W-9 today</label></div>';
   const askedFlavors=e.lines.some(l=>+l.qty_requested>0);
   const ask=+e.bags_wanted||e.lines.reduce((a,l)=>a+(+l.qty_requested||0),0);
@@ -9969,7 +9983,16 @@ function repHandoverHTML(e){
       +(sl?' · <span style="color:'+(sl.sold/sl.out>=.8?'var(--green)':sl.sold/sl.out<.5?'var(--tan)':'inherit')+';">'+esc(sl.who)+' sell'+(sl.who==='Highlanders'?'':'s')+' '+Math.round(sl.sold/sl.out*100)+'%'+(sl.events>=2&&sl.soldOut>=Math.ceil(sl.events/2)?', usually sells out':'')+'</span>':'')+'</div></div>'
     +'<input class="period-input rp-num" type="number" inputmode="numeric" min="0" data-key="'+r.key+'" value="'+r.q+'" oninput="repHandCalc()"></div>';}).join('')+'</div>';
   if(!rows.length)h+='<div class="bk-empty">Add the pasta Highlanders can take in <b>Pasta &amp; pay</b> first.</div>';
+  if(+rr.bags_held>0||+rr.bags_owed>0){
+    const fn=esc(rr.name.split(' ')[0]);
+    h+='<div class="rp-pre">'+(+rr.bags_held>0?'<div>'+fn+' still has <b>'+rr.bags_held+'</b> bag'+(rr.bags_held==1?'':'s')+' from paid batches. Swapping for fresh today: <input id="rpSwap" class="period-input" style="width:64px;" type="number" inputmode="numeric" min="0" max="'+rr.bags_held+'" value="0"> <span class="bk-sub">(old bags come back, the same number of fresh go out, no charge)</span></div>':'')
+      +(+rr.bags_owed>0?'<div style="margin-top:6px;">We owe '+fn+' <b>'+rr.bags_owed+'</b> fresh bag'+(rr.bags_owed==1?'':'s')+' for ones they gave away. Giving today: <input id="rpReplace" class="period-input" style="width:64px;" type="number" inputmode="numeric" min="0" max="'+rr.bags_owed+'" value="'+rr.bags_owed+'"> of <select id="rpReplaceProd" class="period-select">'+(REPS.handRows||[]).filter(x=>x.p).map(x=>'<option value="'+esc(x.p.id)+'">'+esc(x.p.name)+'</option>').join('')+'</select> <span class="bk-sub">(free, on top of this batch)</span></div>':'')+'</div>';
+  }
   h+='<div class="rp-total" id="rpHandTotal"></div>'
+    +'<label class="rp-w9-ok" style="color:inherit;margin:10px 0 4px;"><input type="checkbox" id="rpPrePay" onchange="repHandCalc()"'+(+e.paid_ahead>0?' checked':'')+'> '+esc(rr.name.split(' ')[0])+' is paying for this batch now</label>'
+    +'<div id="rpPreBox" style="display:none;"><div class="rp-money"><div><label class="rp-lbl">Paid</label><input id="rpPreAmt" class="period-input" type="number" inputmode="decimal" step="0.01" min="0" value="'+(+e.paid_ahead>0?r2(e.paid_ahead).toFixed(2):'')+'" oninput="this.dataset.touched=1"></div>'
+    +'<div><label class="rp-lbl">How</label><select id="rpPreMethod" class="period-select">'+['Cash','Check','Venmo','Zelle','Card'].map(m=>'<option'+(m===e.paid_ahead_method?' selected':'')+'>'+m+'</option>').join('')+'</select></div></div>'
+    +'<div class="bk-sub" id="rpPreNote" style="margin-bottom:6px;"></div></div>'
     +'<label class="rp-lbl">Note to the Highlander (they’ll see it)</label><input id="rpTeamNote" class="period-input" style="width:100%;" value="'+esc(e.team_note||'')+'" placeholder="Optional">'
     +'<div class="bk-actions"><button class="btn-green" onclick="repHandOver()">Hand it over</button><button class="btn-secondary" onclick="repSaveRequested()">Save for later</button><button class="btn-secondary danger" onclick="repCancelEvent()">Cancel event</button></div>'
     +'<div class="bk-sub" style="margin-top:8px;">Handing over takes these bags out of Inventory for any pasta linked to an inventory item.</div>';
@@ -9983,6 +10006,12 @@ function repHandCalc(){
   (REPS.handRows||[]).forEach(r=>{const i=repHandInput(r);const q=Math.max(0,parseInt(i&&i.value)||0);if(i)i.closest('.rp-line').classList.toggle('zero',!q);bags+=q;val+=q*repPrice(r.line,z);});
   const ask=+e.bags_wanted||0;
   const t=document.getElementById('rpHandTotal');if(t)t.innerHTML='<span>'+bags+' bags'+(ask?' of '+ask+' asked for':'')+'</span><b>'+fmt(val)+' if it all sells</b>';
+  // paying up front: they pay the batch minus the top rate, and it all earns the top rate
+  const pp=document.getElementById('rpPrePay'),box=document.getElementById('rpPreBox');
+  if(pp&&box){box.style.display=pp.checked?'':'none';
+    const top=(+(REPS.cfg||{}).top_rate||30),due=r2(val*(1-top/100));
+    const a=document.getElementById('rpPreAmt');if(a&&pp.checked&&!a.dataset.touched&&!(+e.paid_ahead>0))a.value=due.toFixed(2);
+    const n=document.getElementById('rpPreNote');if(n)n.innerHTML='For '+fmt(val)+' of pasta that’s <b>'+fmt(due)+'</b> ('+fmt(val)+' less their '+top+'%). Paying up front makes the batch theirs and earns them the full '+top+'% on all of it, whatever the event brings in. Bags they don’t sell stay theirs to sell later or swap for fresh at their next restock, and any they give away, you replace.';}
 }
 function repHandValues(){
   const e=REPS.open,z=(document.getElementById('rpZone')||{}).value||e.zone;
@@ -10045,15 +10074,61 @@ async function repHandOver(){
   const e=REPS.open;if(!e)return;const v=repHandValues(),r=repById(e.rep_id);
   const total=v.rows.reduce((a,x)=>a+x.q,0);if(!total){toast('Nothing is going out. Enter some bags or cancel the event.',true);return;}
   if(!r.w9_on_file){const ok=document.getElementById('rpW9');if(!ok||!ok.checked){toast('Get '+r.name.split(' ')[0]+'’s W-9 first, then tick the box',true);return;}if(!(await repSetW9(r.id,true,true)))return;}
-  if(!confirm('Hand '+total+' bags to '+r.name+' for '+e.name+'?'))return;
+  const pp=document.getElementById('rpPrePay'),ppAmt=pp&&pp.checked?r2(document.getElementById('rpPreAmt').value):0;
+  const pre=repPrePayValue();if(pre===false)return;
+  if(!confirm('Hand '+total+' bags to '+r.name+' for '+e.name+(ppAmt>0?', paid '+fmt(ppAmt)+' up front':'')+'?'))return;
   try{
     await repWriteHand(v);
-    await sb('kf_rep_events?id=eq.'+e.id,{method:'PATCH',body:JSON.stringify({status:'out',zone:v.z,out_at:new Date().toISOString(),out_by:currentProfile&&currentProfile.name||null,team_note:(document.getElementById('rpTeamNote').value||'').trim()||null})});
+    await sb('kf_rep_events?id=eq.'+e.id,{method:'PATCH',body:JSON.stringify(Object.assign({status:'out',zone:v.z,out_at:new Date().toISOString(),out_by:currentProfile&&currentProfile.name||null,team_note:(document.getElementById('rpTeamNote').value||'').trim()||null},pre||{}))});
     const moved=v.rows.filter(x=>x.q>0&&x.r.l).map(x=>({q:x.q,l:x.r.l}));
     const items=await repInvItems(moved.map(x=>repProdInv(x.l.product_id)));
     for(const x of moved){const it=items[repProdInv(x.l.product_id)];if(it&&x.q)try{await invMove(it,-x.q,'rep_out','Out with '+r.name+' · '+e.name);}catch(err){console.warn('inventory',err);}}
-    INV.loaded=false;toast(total+' bags out with '+r.name.split(' ')[0]);closeRepModal();await loadReps();drawReps();
+    // swaps and replacement bags for a Highlander's paid batches
+    const swap=Math.min(+r.bags_held||0,Math.max(0,parseInt((document.getElementById('rpSwap')||{}).value)||0));
+    const repl=Math.min(+r.bags_owed||0,Math.max(0,parseInt((document.getElementById('rpReplace')||{}).value)||0));
+    if(swap||repl){
+      try{await sb('kf_reps?id=eq.'+r.id,{method:'PATCH',body:JSON.stringify({bags_held:(+r.bags_held||0)-swap,bags_owed:(+r.bags_owed||0)-repl})});}catch(err){console.warn('held bags',err);}
+      const pid=(document.getElementById('rpReplaceProd')||{}).value;
+      if(repl&&pid){const its=await repInvItems([repProdInv(pid)]);const it=its[repProdInv(pid)];if(it)try{await invMove(it,-repl,'given','Replacing bags '+r.name+' gave away');}catch(err){console.warn('inventory',err);}}
+    }
+    INV.loaded=false;toast(total+' bags out with '+r.name.split(' ')[0]+(swap?' · '+swap+' swapped':'')+(repl?' · '+repl+' replaced':''));closeRepModal();await loadReps();drawReps();
   }catch(x){toast('Didn’t save: '+x.message,true);}
+}
+// what was paid up front at hand-over (false = stop, null = nothing paid)
+function repPrePayValue(){
+  const pp=document.getElementById('rpPrePay');if(!pp||!pp.checked)return null;
+  const amt=r2(document.getElementById('rpPreAmt').value);
+  if(!(amt>0)){toast('Enter what they paid, or untick “paying for this batch now”',true);return false;}
+  return{paid_ahead:amt,paid_ahead_date:todayISO(),paid_ahead_method:document.getElementById('rpPreMethod').value};
+}
+// recording (or fixing) a payment up front after the bags are already out, or after settling
+function repAheadHTML(e){
+  const r=repById(e.rep_id),top=(+(REPS.cfg||{}).top_rate||30);
+  const val=r2(e.lines.reduce((a,l)=>a+(+l.qty_out||0)*(+l.unit_price||0),0)),due=r2(val*(1-top/100));
+  const has=+e.paid_ahead>0,fromMoney=!has&&e.status==='settled'&&e.money_in!=null;
+  return '<details class="rp-ahead"'+(has?' open':'')+' style="margin:10px 0;"><summary style="cursor:pointer;font-weight:700;">'+(has?'Paid up front: '+fmt(e.paid_ahead)+(e.paid_ahead_method?' · '+esc(e.paid_ahead_method):'')+(e.paid_ahead_date?' · '+esc(prettyDate(e.paid_ahead_date)):'')+' · everything earns '+top+'%':'Did '+esc(r.name.split(' ')[0])+' pay for this batch up front?')+'</summary>'
+    +(has&&repSelfPick(e)?'<div class="rp-w9" style="margin:6px 0;"><b>'+esc(r.name.split(' ')[0])+' recorded this payment themselves</b> when they picked up. Check you got it. If you didn’t, tap “They didn’t pay up front”.</div>':'')
+    +'<div class="bk-sub" style="margin:6px 0;">The batch is '+fmt(val)+' at full price, so paying for it up front is <b>'+fmt(due)+'</b>. A paid batch is theirs and earns the full '+top+'% on all of it.'+(fromMoney?' The '+fmt(e.money_in)+' already recorded as received counts as the up-front payment.':'')+'</div>'
+    +'<div class="rp-money"><div><label class="rp-lbl">Paid up front</label><input id="rpAheadAmt" class="period-input" type="number" inputmode="decimal" step="0.01" min="0" value="'+(has?r2(e.paid_ahead):fromMoney?r2(e.money_in):due).toFixed(2)+'"></div>'
+    +'<div><label class="rp-lbl">How</label><select id="rpAheadMethod" class="period-select">'+['Cash','Check','Venmo','Zelle','Card'].map(m=>'<option'+(m===(e.paid_ahead_method||(fromMoney?e.money_method:''))?' selected':'')+'>'+m+'</option>').join('')+'</select></div>'
+    +'<div><label class="rp-lbl">Date</label><input id="rpAheadDate" class="period-input" type="date" value="'+esc(e.paid_ahead_date||(fromMoney?e.money_in_date:'')||String(e.out_at||'').slice(0,10)||todayISO())+'"></div></div>'
+    +'<div class="bk-actions"><button class="btn-secondary" onclick="repSaveAhead()">Save</button>'+(has?'<button class="btn-secondary danger" onclick="repSaveAhead(true)">They didn’t pay up front</button>':'')+'</div></details>';
+}
+async function repSaveAhead(clear){
+  const e=REPS.open;if(!e)return;
+  const amt=clear?null:r2(document.getElementById('rpAheadAmt').value);
+  if(!clear&&!(amt>0)){toast('Enter what they paid up front',true);return;}
+  let body=clear?{paid_ahead:null,paid_ahead_date:null,paid_ahead_method:null}:{paid_ahead:amt,paid_ahead_method:document.getElementById('rpAheadMethod').value,paid_ahead_date:document.getElementById('rpAheadDate').value||todayISO()};
+  // settled already: the money recorded as received was the up-front payment, so move it rather than count it twice
+  if(!clear&&e.status==='settled'&&e.money_in!=null&&!(+e.paid_ahead>0))body=Object.assign(body,{money_in:null,money_in_date:null,money_method:null});
+  if(clear&&e.status==='settled'&&e.money_in==null&&+e.paid_ahead>0&&!repSelfPick(e))body=Object.assign(body,{money_in:e.paid_ahead,money_in_date:e.paid_ahead_date,money_method:e.paid_ahead_method});
+  try{
+    await sb('kf_rep_events?id=eq.'+e.id,{method:'PATCH',body:JSON.stringify(body)});
+    // a settled event's commission changes with it: keep the books in step
+    if(e.status==='settled')await repSyncMonth(e.rep_id,e.event_date);
+    toast(clear?'Up-front payment removed':'Saved: '+fmt(amt)+' paid up front, so this batch earns the full '+((REPS.cfg||{}).top_rate||30)+'%'+(e.status==='settled'?' and the books are updated':''));
+    BOOKS.stale=true;await loadReps();drawReps();openRepEvent(e.id);
+  }catch(x){toast(/paid_ahead/.test(x.message)?'Run highlanders_w9_prepay.sql in Supabase once, then try again':x.message,true);}
 }
 async function repCancelEvent(){
   const e=REPS.open;if(!e||!confirm('Cancel '+e.name+'? '+repById(e.rep_id).name+' will see it as cancelled.'))return;
@@ -10065,21 +10140,24 @@ async function repCancelEvent(){
 }
 
 function repSettleHTML(e){
-  const reported=e.status==='returning';
-  let h='<div class="rp-h">What came back</div><div class="bk-sub" style="margin-bottom:6px;">'+(reported?'Filled in with the Highlander’s count. Check it against what they dropped off.':'The Highlander hasn’t sent a count yet. Enter what came back.')+'</div>';
-  h+='<div class="rp-line" style="border:0;padding-bottom:0;"><span></span><span style="display:flex;gap:8px;font-size:11px;color:var(--mid);text-transform:uppercase;letter-spacing:.5px;"><span style="width:64px;text-align:center;">Back</span><span style="width:64px;text-align:center;">Given / traded</span></span></div>';
+  const reported=e.status==='returning',bought=repBought(e),fn=repById(e.rep_id).name.split(' ')[0];
+  let h=bought?repAheadHTML(e)+'<div class="rp-h">How the batch went</div><div class="bk-sub" style="margin-bottom:6px;">'+esc(fn)+' paid for this batch, so it’s theirs. The count is for the record: bags they still have stay theirs to sell later or swap for fresh at their next restock, and bags they gave away, the kitchen replaces.'+(reported?' Filled in with their count.':'')+'</div>'
+    :'<div class="rp-h">What came back</div><div class="bk-sub" style="margin-bottom:6px;">'+(reported?'Filled in with the Highlander’s count. Check it against what they dropped off.':'The Highlander hasn’t sent a count yet. Enter what came back.')+'</div>';
+  h+='<div class="rp-line" style="border:0;padding-bottom:0;"><span></span><span style="display:flex;gap:8px;font-size:11px;color:var(--mid);text-transform:uppercase;letter-spacing:.5px;"><span style="width:64px;text-align:center;">'+(bought?'Still has':'Back')+'</span><span style="width:64px;text-align:center;">Given / traded</span></span></div>';
   h+='<div class="rp-lines">'+e.lines.map(l=>'<div class="rp-line"><div><b>'+esc(l.product_name)+'</b><div class="bk-sub">took '+l.qty_out+' · '+fmt(l.unit_price)+(reported&&l.qty_back_reported!=null?' · Highlander says '+l.qty_back_reported+' back'+(+l.qty_given_reported?', '+l.qty_given_reported+' given or traded':''):'')+'</div></div>'
     +'<span style="display:flex;gap:8px;"><input class="period-input rp-num" style="width:64px;" type="number" inputmode="numeric" min="0" max="'+l.qty_out+'" data-id="'+l.id+'" value="'+(l.qty_back_reported!=null?l.qty_back_reported:0)+'" oninput="repSettleCalc()">'
     +'<input class="period-input rp-give" style="width:64px;" type="number" inputmode="numeric" min="0" max="'+l.qty_out+'" data-id="'+l.id+'" value="'+(+l.qty_given_reported||0)+'" oninput="repSettleCalc()"></span></div>').join('')+'</div>'
     +(e.given_note?'<div class="bk-sub" style="margin-top:6px;">Highlander’s note: '+esc(e.given_note)+'</div>':'')
-    +'<div class="bk-sub" style="margin-top:4px;">Given or traded bags aren’t sales, so the Highlander doesn’t owe for them. They go in the giveaway log as marketing.</div>';
+    +(bought?'<div class="bk-sub" style="margin-top:4px;">Given or traded bags go in the giveaway log as marketing, and '+esc(fn)+' gets that many fresh bags at their next pickup.</div>'
+      :'<div class="bk-sub" style="margin-top:4px;">Given or traded bags aren’t sales, so the Highlander doesn’t owe for them. They go in the giveaway log as marketing.</div>');
   h+='<div class="rp-total" id="rpSetTotal"></div>'
-    +'<div class="rp-h">Money from the Highlander</div>'
+    +(bought?'':repAheadHTML(e))
+    +'<div class="rp-h">'+(bought?'Any other money':'Money from the Highlander')+'</div>'
     +'<div class="rp-money"><div><label class="rp-lbl">Received</label><input id="rpMoney" class="period-input" type="number" inputmode="decimal" step="0.01" min="0"></div>'
     +'<div><label class="rp-lbl">How</label><select id="rpMethod" class="period-select">'+['Cash','Check','Venmo','Zelle','Card','Not yet'].map(m=>'<option>'+m+'</option>').join('')+'</select></div>'
     +'<div><label class="rp-lbl">Date</label><input id="rpMoneyDate" class="period-input" type="date" value="'+todayISO()+'"></div></div>'
-    +'<div class="bk-actions"><button class="btn-green" onclick="repSettle()">Settle up</button><button class="btn-secondary" onclick="repSettleAllBack()">Everything came back</button></div>'
-    +'<div class="bk-sub" style="margin-top:8px;">Settling adds the sales to your revenue and the Highlander’s commission to expenses for the week of the event, and puts unsold bags back in Inventory.</div>';
+    +'<div class="bk-actions"><button class="btn-green" onclick="repSettle()">Settle up</button>'+(bought?'':'<button class="btn-secondary" onclick="repSettleAllBack()">Everything came back</button>')+'</div>'
+    +'<div class="bk-sub" style="margin-top:8px;">'+(bought?'Settling adds the whole batch to your revenue and their commission to expenses for the week of the event. Nothing goes back into Inventory: the bags they still have are theirs.':'Settling adds the sales to your revenue and the Highlander’s commission to expenses for the week of the event, and puts unsold bags back in Inventory.')+'</div>';
   return h;
 }
 function repSettleValues(){
@@ -10096,10 +10174,13 @@ function repSettleCalc(){
   const e=REPS.open;if(!e)return;const v=repSettleValues();
   if(e._card===undefined){e._card=0;repCardSales(e).then(c=>{e._card=c;repSettleCalc();});}
   const card=+e._card||0;
-  const sold=v.reduce((a,x)=>a+x.sold,0),sales=r2(v.reduce((a,x)=>a+x.sold*(+x.l.unit_price||0),0)),com=repEstCommission(e,sales),owe=r2(sales-com),hand=r2(Math.max(0,owe-card));
-  const t=document.getElementById('rpSetTotal');
-  if(t)t.innerHTML='<span>'+sold+' sold · '+fmt(sales)+'</span><span>'+repById(e.rep_id).name.split(' ')[0]+' keeps ~'+fmt(com)+'</span><b>owes '+fmt(hand)+'</b>'
-    +(card?'<span style="flex-basis:100%;font-size:12.5px;color:var(--mid);">'+fmt(card)+' already came in by card through your Square, so that’s taken off.</span>':'');
+  const bought=repBought(e),held=v.reduce((a,x)=>a+x.back,0),given=v.reduce((a,x)=>a+x.given,0);
+  const sold=v.reduce((a,x)=>a+x.sold,0),sales=bought?repBatchValue(e):r2(v.reduce((a,x)=>a+x.sold*(+x.l.unit_price||0),0)),com=repEstCommission(e,sales),owe=r2(sales-com),ahead=+e.paid_ahead||0,hand=r2(Math.max(0,owe-card-ahead)),over=r2(Math.max(0,card+ahead-owe));
+  const t=document.getElementById('rpSetTotal'),fn=repById(e.rep_id).name.split(' ')[0];
+  if(t)t.innerHTML=(bought?'<span>Paid batch · '+fmt(sales)+'</span>':'<span>'+sold+' sold · '+fmt(sales)+'</span>')+'<span>'+fn+' keeps '+(bought?'':'~')+fmt(com)+'</span><b>'+(hand>0?'owes '+fmt(hand):over>0?'paid '+fmt(over)+' extra':'paid in full ✓')+'</b>'
+    +(card?'<span style="flex-basis:100%;font-size:12.5px;color:var(--mid);">'+fmt(card)+' already came in by card through your Square, so that’s taken off.</span>':'')
+    +(bought?'<span style="flex-basis:100%;font-size:12.5px;color:var(--mid);">'+sold+' sold'+(held?' · '+held+' still theirs to sell or swap for fresh':'')+(given?' · '+given+' given away, which you’ll replace at their next pickup':'')+'.</span>':'')
+    +(over>0?'<span style="flex-basis:100%;font-size:12.5px;color:var(--mid);">They paid '+fmt(over)+' more than the batch comes to. Take it off their next batch.</span>':'');
   const m=document.getElementById('rpMoney');if(m&&!m.dataset.touched){m.value=hand.toFixed(2);m.oninput=()=>{m.dataset.touched='1';};}
 }
 function repSettleAllBack(){document.querySelectorAll('#repMBody .rp-num').forEach(i=>{i.value=i.max;});document.querySelectorAll('#repMBody .rp-give').forEach(i=>{i.value=0;});const m=document.getElementById('rpMoney');if(m)delete m.dataset.touched;repSettleCalc();}
@@ -10127,13 +10208,14 @@ async function repSyncMonth(repId,date){
   }
 }
 async function repSettle(){
-  const e=REPS.open;if(!e)return;const r=repById(e.rep_id),v=repSettleValues();
-  const sales=r2(v.reduce((a,x)=>a+x.sold*(+x.l.unit_price||0),0));
+  const e=REPS.open;if(!e)return;const r=repById(e.rep_id),v=repSettleValues(),bought=repBought(e);
+  const sales=bought?repBatchValue(e):r2(v.reduce((a,x)=>a+x.sold*(+x.l.unit_price||0),0));
+  const held=v.reduce((a,x)=>a+x.back,0),given=v.reduce((a,x)=>a+x.given,0);
   const method=document.getElementById('rpMethod').value,mv=document.getElementById('rpMoney').value;
   const card=e._card!==undefined?+e._card||0:await repCardSales(e);
   const handed=method==='Not yet'||mv===''?null:r2(mv);
   const money=handed==null?(card?card:null):r2(handed+card);
-  if(!confirm('Settle '+e.name+': '+fmt(sales)+' in sales'+(handed!=null?', '+fmt(handed)+' received':', money not in yet')+(card?' (plus '+fmt(card)+' by card through your Square)':'')+'?'))return;
+  if(!confirm('Settle '+e.name+': '+fmt(sales)+' in sales'+(bought?' (a paid batch'+(held?', '+held+' bags still theirs':'')+(given?', '+given+' to replace':'')+')':'')+(handed!=null?', '+fmt(handed)+' received':bought?'':', money not in yet')+(card?' (plus '+fmt(card)+' by card through your Square)':'')+'?'))return;
   try{
     for(const x of v){
       try{await sb('kf_rep_event_lines?id=eq.'+x.l.id,{method:'PATCH',body:JSON.stringify({qty_back:x.back,qty_given:x.given})});}
@@ -10148,7 +10230,9 @@ async function repSettle(){
       money_in:money,money_in_date:money!=null?(document.getElementById('rpMoneyDate').value||todayISO()):null,money_method:money!=null?method:null})});
     const fresh=(await sb('kf_rep_events?id=eq.'+e.id+'&select=*'))[0]||{};
     const items=await repInvItems(v.map(x=>repProdInv(x.l.product_id)));
-    for(const x of v){const it=items[repProdInv(x.l.product_id)];if(it&&x.back)try{await invMove(it,x.back,'rep_back','Back from '+r.name+' · '+e.name);}catch(err){console.warn('inventory',err);}}
+    if(!bought)for(const x of v){const it=items[repProdInv(x.l.product_id)];if(it&&x.back)try{await invMove(it,x.back,'rep_back','Back from '+r.name+' · '+e.name);}catch(err){console.warn('inventory',err);}}
+    // a paid batch: keep count of the bags they still hold (to swap) and the ones we owe them for giveaways
+    if(bought&&(held||given))try{await sb('kf_reps?id=eq.'+r.id,{method:'PATCH',body:JSON.stringify({bags_held:(+r.bags_held||0)+held,bags_owed:(+r.bags_owed||0)+given})});}catch(err){console.warn('held bags',err);}
     if(sales>0){
       // card sales already in from the Square import aren't booked twice
       const rest=r2(sales-card);const rev=rest>0.004?await repBookRevenue(e,r,rest):null;const com=r2(fresh.commission||0);
@@ -10162,11 +10246,14 @@ async function repSettle(){
 }
 function repSettledHTML(e){
   const owe=r2((+e.sales||0)-(+e.commission||0)),r=repById(e.rep_id);
-  let h='<div class="rp-lines">'+e.lines.map(l=>'<div class="rp-line"><div><b>'+esc(l.product_name)+'</b><div class="bk-sub">took '+l.qty_out+' · back '+(l.qty_back||0)+(+l.qty_given?' · given/traded '+l.qty_given:'')+' · '+fmt(l.unit_price)+'</div></div><b>'+((+l.qty_out||0)-(+l.qty_back||0)-(+l.qty_given||0))+' sold</b></div>').join('')+'</div>';
+  let h='<div class="rp-lines">'+e.lines.map(l=>'<div class="rp-line"><div><b>'+esc(l.product_name)+'</b><div class="bk-sub">took '+l.qty_out+' · '+(repBought(e)?'still had ':'back ')+(l.qty_back||0)+(+l.qty_given?' · given/traded '+l.qty_given:'')+' · '+fmt(l.unit_price)+'</div></div><b>'+((+l.qty_out||0)-(+l.qty_back||0)-(+l.qty_given||0))+' sold</b></div>').join('')+'</div>';
   h+='<div class="rp-sum"><div><span>Sales</span><b>'+fmt(e.sales)+'</b></div><div><span>'+esc(r.name.split(' ')[0])+'’s commission</span><b>'+fmt(e.commission)+'</b></div><div><span>Owed to us</span><b>'+fmt(owe)+'</b></div>'
+    +(+e.paid_ahead>0?'<div><span>Paid up front</span><b>'+fmt(e.paid_ahead)+'</b></div>':'')
     +'<div><span>Received</span><b>'+(e.money_in!=null?fmt(e.money_in)+(e.money_method?' · '+esc(e.money_method):'')+(e.money_in_date?' · '+esc(prettyDate(e.money_in_date)):''):'Not yet')+'</b></div>'
-    +(repOwes(e)>0?'<div class="rp-owe"><span>Still owed</span><b>'+fmt(repOwes(e))+'</b></div>':'')+'</div>';
-  h+='<div class="rp-h">Record money received</div><div class="rp-money"><div><label class="rp-lbl">Total received</label><input id="rpMoney" class="period-input" type="number" inputmode="decimal" step="0.01" min="0" value="'+(e.money_in!=null?r2(e.money_in).toFixed(2):owe.toFixed(2))+'"></div>'
+    +(repOwes(e)>0?'<div class="rp-owe"><span>Still owed</span><b>'+fmt(repOwes(e))+'</b></div>':'')
+    +(repCredit(e)>0?'<div class="rp-owe"><span>Paid extra (take off their next batch)</span><b>'+fmt(repCredit(e))+'</b></div>':'')+'</div>';
+  h+=repAheadHTML(e);
+  h+='<div class="rp-h">Record money received</div><div class="rp-money"><div><label class="rp-lbl">Total received</label><input id="rpMoney" class="period-input" type="number" inputmode="decimal" step="0.01" min="0" value="'+(e.money_in!=null?r2(e.money_in).toFixed(2):Math.max(0,r2(owe-(+e.paid_ahead||0))).toFixed(2))+'"></div>'
     +'<div><label class="rp-lbl">How</label><select id="rpMethod" class="period-select">'+['Cash','Check','Venmo','Zelle','Card'].map(m=>'<option'+(m===e.money_method?' selected':'')+'>'+m+'</option>').join('')+'</select></div>'
     +'<div><label class="rp-lbl">Date</label><input id="rpMoneyDate" class="period-input" type="date" value="'+esc(e.money_in_date||todayISO())+'"></div></div>'
     +'<div class="bk-actions"><button class="btn-green" onclick="repSaveMoney()">Save</button>'+(isStewardUser()?'<button class="btn-secondary danger" onclick="repReopen()">Reopen the count</button>':'')+'</div>'
@@ -10212,9 +10299,11 @@ function repRepsHTML(){
     if(r.status==='pending'||r.status==='declined')h+=(r.about?'<div class="rp-note">“'+esc(r.about)+'”</div>':'')+'<div class="bk-sub">Applied '+esc(prettyDate(String(r.applied_at||'').slice(0,10)))+'</div>';
     if(r.status==='active')h+='<div class="bk-sub">'+fmt(ytd)+' commission so far in '+yr+(owes>0?' · <span style="color:var(--red);font-weight:700;">owes '+fmt(owes)+'</span>':'')+' · order link <button class="link-btn" onclick="copyText(\''+esc(repOrderLink(r))+'\',\'Order link copied\')">copy</button></div>';
     if(r.status!=='declined'){const th=threshold1099(+yr);
-      h+='<div class="bk-sub rp-w9line">'+(r.w9_on_file?'<span style="color:var(--green);font-weight:700;">✓ W-9 on file</span>'+(r.w9_date?' since '+esc(prettyDate(r.w9_date)):'')+' · <button class="link-btn" onclick="repSetW9(\''+r.id+'\',false)">undo</button>'
-        :'<span style="color:var(--tan);font-weight:700;">W-9 needed</span> before their first pickup · <button class="link-btn" onclick="repSetW9(\''+r.id+'\',true)">mark received</button>')
+      h+='<div class="bk-sub rp-w9line">'+(r.w9_on_file?'<span style="color:var(--green);font-weight:700;">✓ W-9 on file</span>'+(r.w9_date?' since '+esc(prettyDate(r.w9_date)):'')+(r.w9_file?' · <button class="link-btn" onclick="repViewW9(\''+r.id+'\')">open it</button>':'')+' · <button class="link-btn" onclick="repSetW9(\''+r.id+'\',false)">undo</button>'
+        :r.w9_file?'<span style="color:var(--tan);font-weight:700;">W-9 uploaded '+esc(prettyDate(String(r.w9_uploaded_at||'').slice(0,10)))+'</span> · <button class="link-btn" onclick="repViewW9(\''+r.id+'\')">open it</button> · <button class="link-btn" onclick="repSetW9(\''+r.id+'\',true)">looks right, mark received</button>'
+        :'<span style="color:var(--tan);font-weight:700;">W-9 needed</span> before their first pickup (they can upload it from their page) · <button class="link-btn" onclick="repSetW9(\''+r.id+'\',true)">mark received</button>')
         +(ytd>=th?' · <b>1099-NEC needed for '+yr+'</b>':ytd>0?' · '+fmt(th-ytd)+' under the '+fmt(th).replace('.00','')+' 1099 line':'')+'</div>';}
+    if(+r.bags_held>0||+r.bags_owed>0)h+='<div class="bk-sub">'+[+r.bags_held>0?r.bags_held+' bag'+(r.bags_held==1?'':'s')+' from paid batches they can swap for fresh':'',+r.bags_owed>0?'<b>owed '+r.bags_owed+' replacement bag'+(r.bags_owed==1?'':'s')+'</b> for giveaways':''].filter(Boolean).join(' · ')+'</div>';
     if(r.team_note)h+='<div class="bk-sub">Note: '+esc(r.team_note)+'</div>';
     h+='<div class="bk-actions" style="margin-top:8px;">';
     if(r.status==='pending')h+='<button class="btn-green" onclick="repSetStatus(\''+r.id+'\',\'active\')">Approve</button><button class="btn-secondary danger" onclick="repSetStatus(\''+r.id+'\',\'declined\')">Decline</button>';
@@ -10276,6 +10365,7 @@ function repSetupHTML(){
   const c=REPS.cfg,stew=isStewardUser();
   let h='<div class="rp-h" style="margin-top:4px;">Pasta Highlanders can take</div>';
   if(!REPS.products.length)h+='<div class="bk-empty">Add the pasta Highlanders can take to events. Link each one to an Inventory item so stock goes out and comes back automatically.</div>';
+  {const un=REPS.products.filter(p=>p.active&&!p.inv_item_id);if(un.length&&REPS.products.length)h+='<div class="rp-w9" style="margin-bottom:10px;"><b>Not linked to Inventory:</b> '+un.map(p=>esc(p.name)).join(', ')+'. Highlanders picking up their own pasta only see linked pasta that’s on the shelf. Tap one to link it.</div>';}
   let last=null;
   REPS.products.forEach(p=>{
     if(p.line!==last){last=p.line;h+='<div class="bk-date">'+esc(repLineName(p.line))+' · '+fmt(repPrice(p.line,'local'))+' local · '+fmt(repPrice(p.line,'far'))+' farther out</div>';}
@@ -10335,6 +10425,20 @@ async function repDeleteProduct(){
 }
 
 // ─── W-9s and 1099-NECs for reps ───
+// A Highlander can upload their W-9 from their page. It's kept in a private storage folder
+// that only Stewards can open; here it's opened with a link that works for 5 minutes.
+async function repViewW9(id){
+  const r=repById(id);if(!r.w9_file){toast('No uploaded W-9 for '+r.name,true);return;}
+  const w=window.open('','_blank');      // opened now so the browser doesn't block it
+  try{
+    const call=()=>fetch(SUPABASE_URL+'/storage/v1/object/sign/highlander-w9/'+r.w9_file.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+window._authToken,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:300})});
+    let res=await call();if(res.status===401&&await silentRefresh())res=await call();
+    const d=await res.json().catch(()=>({}));
+    if(!res.ok||!(d.signedURL||d.signedUrl))throw new Error(res.status===400||res.status===404||res.status===403?'Only Stewards can open W-9s':(d.message||'Couldn’t open it'));
+    const url=SUPABASE_URL+'/storage/v1'+(d.signedURL||d.signedUrl);
+    if(w)w.location=url;else location.href=url;
+  }catch(x){if(w)w.close();toast(x.message,true);}
+}
 // Only "W-9 on file" is tracked here. The form, with the rep's tax ID, stays on paper or in tax software.
 async function repSetW9(id,on,quiet){
   const r=repById(id);
