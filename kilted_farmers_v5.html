@@ -8524,6 +8524,10 @@ create index if not exists cs_products_producer_idx on cs_products (producer_id)
 -- when tier_every_hh is 0.)
 alter table cs_producers add column if not exists tier_start_hh int not null default 0;
 alter table cs_producers add column if not exists tier_every_hh int not null default 0;
+-- Bulk rate: when a household gets at least bulk_min_lbs pounds from a producer in one
+-- pickup (any mix of cuts and sizes), every pound is bulk_price_lb. 0 = no bulk rate.
+alter table cs_producers add column if not exists bulk_min_lbs numeric not null default 0;
+alter table cs_producers add column if not exists bulk_price_lb numeric not null default 0;
 -- weight in pounds, read from the size ("1 lb", "2 lbs", "1.5 lb"); blank for things sold by the piece
 alter table cs_products add column if not exists lbs numeric;
 create or replace function cs_product_lbs() returns trigger language plpgsql as $$
@@ -8842,6 +8846,7 @@ language sql stable security definer set search_path = public as $$
                         join cs_members m2 on m2.id = s2.member_id where pr2.producer_id = p.id and m2.status = 'in'),
         'tier_every_pct', p.tier_every_pct, 'tier_off', p.tier_off, 'tier_max', p.tier_max,
         'tier_start_hh', p.tier_start_hh, 'tier_every_hh', p.tier_every_hh,
+        'bulk_min_lbs', p.bulk_min_lbs, 'bulk_price_lb', p.bulk_price_lb,
         'tier_off_now', cs_tier_off(p.id),
         'products', coalesce((select json_agg(json_build_object('id', pr.id, 'name', pr.name, 'unit', pr.unit,
             'price', pr.price, 'byo_discount', pr.byo_discount, 'about', pr.about, 'lbs', pr.lbs) order by pr.sort, pr.name)
@@ -8877,13 +8882,22 @@ begin
     delete from cs_orders o where o.member_id = m.id and o.week_of = wk and o.status = 'unpaid';
     total := 0;
     for l in
-      select s.qty, s.byo, pr.id as product_id, p.id as producer_id,
-             round(greatest(0, pr.price - case when s.byo then pr.byo_discount else 0 end - cs_tier_off(p.id) * coalesce(pr.lbs, 1)), 2) as each_price
-      from cs_subs s join cs_products pr on pr.id = s.product_id join cs_producers p on p.id = pr.producer_id
-      where s.member_id = m.id and pr.active and p.status = 'approved' and p.run_status = 'running'
-        and (p.started_on is null or p.started_on <= p_date - cut)
-        and (p.pickup_days is null or dname = any (p.pickup_days))
-        and cs_due(s.frequency, s.anchor_week, wk)
+      with due as (
+        select s.qty, s.byo, pr.id as product_id, p.id as producer_id, pr.price, pr.byo_discount, pr.lbs,
+               p.bulk_min_lbs, p.bulk_price_lb
+        from cs_subs s join cs_products pr on pr.id = s.product_id join cs_producers p on p.id = pr.producer_id
+        where s.member_id = m.id and pr.active and p.status = 'approved' and p.run_status = 'running'
+          and (p.started_on is null or p.started_on <= p_date - cut)
+          and (p.pickup_days is null or dname = any (p.pickup_days))
+          and cs_due(s.frequency, s.anchor_week, wk)
+      ), priced as (
+        select d.*, sum(d.qty * coalesce(d.lbs, 0)) over (partition by d.producer_id) as pickup_lbs from due d
+      )
+      select qty, byo, product_id, producer_id,
+             round(greatest(0,
+               case when bulk_price_lb > 0 and lbs is not null and pickup_lbs >= bulk_min_lbs then bulk_price_lb * lbs else price end
+               - case when byo then byo_discount else 0 end - cs_tier_off(producer_id) * coalesce(lbs, 1)), 2) as each_price
+      from priced
     loop
       insert into cs_orders (member_id, product_id, producer_id, week_of, pickup_date, qty, price_each, amount, byo, status)
         values (m.id, l.product_id, l.producer_id, wk, p_date, l.qty, l.each_price, l.each_price * l.qty, l.byo, 'unpaid');
