@@ -158,6 +158,7 @@ const PROGRAM='<!DOCTYPE html>\n'+document.documentElement.outerHTML;   // this 
 
 const KIND=7331;                // the kind of Nostr entry this program uses
 const DEFAULT_RELAYS=['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://relay.snort.social'];
+const JOIN_WORK=16;   // a request to join takes a phone a second or two of work, so nobody can fire off thousands
 const DAY=864e5, BOOTSTRAP_DAYS=14, EMERGENCY_DAYS=30, PANEL_DAYS=14, REQUEST_DAYS=30, MAX_OPEN=3, MAX_COMMENTS=10, EMERGENCY_GAP=60;
 const encU=new TextEncoder(), decU=new TextDecoder();
 const hex=b=>NC.bytesToHex(b), unhex=h=>NC.hexToBytes(h);
@@ -213,9 +214,11 @@ const mySk=()=>{const g=G();return g.practice?g.keys[g.me]:g.sk;};
 /* ── Sign and seal an entry; open and check one ── */
 function encrypt(keyHex,obj){const n=NC.randomBytes(24);const ct=NC.xchacha20poly1305(unhex(keyHex),n).encrypt(encU.encode(JSON.stringify(obj)));const out=new Uint8Array(24+ct.length);out.set(n);out.set(ct,24);return b64e(out);}
 function decrypt(keyHex,str){const b=b64d(str);return JSON.parse(decU.decode(NC.xchacha20poly1305(unhex(keyHex),b.slice(0,24)).decrypt(b.slice(24))));}
-function seal(g,sk,inner){
-  const content=encrypt(g.key,inner), created_at=Math.floor(inner.t/1000), tags=[['g',gtag(g.id)]], pubkey=pubOf(sk);
-  const id=H(JSON.stringify([0,pubkey,created_at,KIND,tags,content]));
+function zeroBits(h){ let n=0; for(const c of h){ const v=parseInt(c,16); if(v===0){n+=4;continue;} n+=Math.clz32(v)-28; break; } return n; }
+function seal(g,sk,inner,work){
+  const content=encrypt(g.key,inner), created_at=Math.floor(inner.t/1000), pubkey=pubOf(sk);
+  let tags=[['g',gtag(g.id)]], id=H(JSON.stringify([0,pubkey,created_at,KIND,tags,content]));
+  if(work){ for(let n=0;;n++){ tags=[['g',gtag(g.id)],['nonce',String(n),String(work)]]; id=H(JSON.stringify([0,pubkey,created_at,KIND,tags,content])); if(zeroBits(id)>=work)break; } }
   return {id,pubkey,created_at,kind:KIND,tags,content,sig:hex(NC.schnorr.sign(id,unhex(sk)))};
 }
 const openCache={};
@@ -243,7 +246,7 @@ function entries(g){ // every good entry, in time order (ties broken by fingerpr
    ═══════════════════════════════════════════════════════════════════════════ */
 function replay(list,at,genesisId){
   const S={name:'',settings:{...DEFAULTS},members:{},order:[],proposals:{},pOrder:[],comments:{},challenges:{},cOrder:[],
-    powers:[],requests:{},emergencies:{},eOrder:[],happenings:[],problems:[],genesis:null,seats:[],creator:null};
+    joinWork:0,powers:[],requests:{},emergencies:{},eOrder:[],happenings:[],problems:[],genesis:null,seats:[],creator:null};
   const M=id=>S.members[id];
   const active=(id,t)=>{const m=M(id);return !!(m&&m.admittedAt!=null&&m.admittedAt<=t&&!m.left&&!m.removed);};
   const canVote=(id,t)=>active(id,t)&&(M(id).founder||M(id).admittedAt+S.settings.waitDays*DAY<=t);
@@ -322,7 +325,7 @@ function replay(list,at,genesisId){
       case 'genesis':{
         if(S.genesis){bad('A group is founded only once.');break;}
         if(!str(d.name,80)||!Array.isArray(d.seats)||d.seats.length<3||d.seats.length>12){bad('A group needs a name and at least 3 founding seats.');break;}
-        S.genesis=e;S.name=d.name;S.settings=cleanSettings(d.settings);S.seats=d.seats.map(s=>({name:String(s.name).slice(0,60),household:String(s.household).slice(0,40),claimedBy:null}));
+        S.genesis=e;S.name=d.name;S.joinWork=Math.max(0,Math.min(20,Number(d.joinWork)||0));S.settings=cleanSettings(d.settings);S.seats=d.seats.map(s=>({name:String(s.name).slice(0,60),household:String(s.household).slice(0,40),claimedBy:null}));
         S.creator=e.by;S.seats[0].claimedBy=e.by;
         S.members[e.by]={id:e.by,name:S.seats[0].name,household:S.seats[0].household,requestedAt:t,vouches:[],admittedAt:t,founder:true,left:false,removed:false,noVouch:false,vouchedFor:[],seat:0};
         S.order.push(e.by);
@@ -331,6 +334,7 @@ function replay(list,at,genesisId){
         const old=M(e.by);
         if(old&&!(old.admittedAt==null&&!old.removed&&t>=old.requestedAt+REQUEST_DAYS*DAY)){bad('Already in the group.');break;}
         if(!str(d.name,60)||!str(d.household,40)){bad('A name and a household are needed.');break;}
+        if(S.joinWork&&zeroBits(e.id)<S.joinWork){bad('A request to join must carry its share of work.');break;}
         const seat=Number.isInteger(d.seat)?d.seat:null;
         if(seat!==null&&(!bootstrapOpen(t)||!S.seats[seat]||S.seats[seat].claimedBy)){bad('That founding seat is not open.');break;}
         S.members[e.by]={id:e.by,name:d.name.trim(),household:d.household.trim(),requestedAt:t,vouches:[],admittedAt:null,founder:false,left:false,removed:false,noVouch:false,vouchedFor:[],seat};
@@ -344,7 +348,8 @@ function replay(list,at,genesisId){
         happen(t,m.name+' was confirmed as a founding member.');break;}
       case 'vouch':{
         const m=M(d.member),me=M(e.by),yearAgo=t-365*DAY;
-        if(!m||!active(e.by,t)){bad('Only a member can vouch.');break;}
+        if(!m){bad('That person\'s request to join has not reached this phone yet. Try again in a moment.');break;}
+        if(!active(e.by,t)){bad('Only a member can vouch.');break;}
         if(me.noVouch){bad('This member lost the right to vouch.');break;}
         if(m.admittedAt!=null||m.removed){bad('Already decided.');break;}
         if(t>=m.requestedAt+REQUEST_DAYS*DAY){bad('This request to join expired after '+REQUEST_DAYS+' days without enough vouches. They can ask again.');break;}
@@ -510,20 +515,22 @@ function republishAll(){ // gently: a few entries at a time, so relays are not f
   return evs.length; }
 function receive(ev,url){
   const g=G(); if(!g||!ev||!ev.id||g.events[ev.id])return;
-  const r=openEntry(g,ev);
-  if(r.bad){ g.rejected=g.rejected||{}; if(!g.rejected[ev.id]){g.rejected[ev.id]={why:r.bad,from:url,at:Date.now()};save();} return; }
+  let r=openEntry(g,ev);
+  if(!r.bad&&r.type==='request_join'&&g.joinWork&&zeroBits(ev.id)<g.joinWork)r={bad:'it is a request to join that skipped the work every request must do'};
+  if(r.bad){ g.rejected=g.rejected||{}; if(!g.rejected[ev.id]){ g.rejected[ev.id]={why:r.bad,from:url,at:Date.now()};
+      const ks=Object.keys(g.rejected); if(ks.length>50)ks.sort((a,b)=>g.rejected[a].at-g.rejected[b].at).slice(0,ks.length-50).forEach(k=>delete g.rejected[k]); save(); } return; }
   g.events[ev.id]=ev; g.seen=g.seen||{}; g.seen[ev.id]=Date.now(); save(); soon();
 }
 let soonTimer=null; function soon(){ clearTimeout(soonTimer); soonTimer=setTimeout(render,120); }
 
 /* ── Adding an entry of my own: checked against the rules first, then signed and sent ── */
 let S=null;
-function refresh(){ const g=G(); S=g?replay(entries(g),now(),g.genesisId):null; }
+function refresh(){ const g=G(); S=g?replay(entries(g),now(),g.genesisId):null; if(S&&S.joinWork!==(g.joinWork||0)){ g.joinWork=S.joinWork; save(); } }
 function heads(g){ return entries(g).slice(-3).map(e=>e.id); }
 function add(type,data){
   const g=G(), list=entries(g), last=list[list.length-1];
   const inner={v:1,g:g.id,type,t:Math.max(now(),last?last.t+1:0),data,prev:heads(g)};
-  const ev=seal(g,mySk(),inner), e=openEntry(g,ev);
+  const ev=seal(g,mySk(),inner,type==='request_join'&&S&&S.joinWork?S.joinWork:0), e=openEntry(g,ev);
   const before=replay(list,e.t,g.genesisId).problems.length;
   const after=replay(list.concat([e]),e.t,g.genesisId);
   if(after.problems.length>before){ toast(after.problems[after.problems.length-1].msg,true); return false; }
@@ -876,7 +883,7 @@ function misuse(){
     ['Bury the group in proposals or comments','Each member can have '+MAX_OPEN+' proposals open at once and post '+MAX_COMMENTS+' comments a day on any one proposal.'],
     ['Turn an emergency into permanent power','It takes two stewards, lasts at most '+EMERGENCY_DAYS+' days, only one runs at a time, and another cannot start until '+EMERGENCY_GAP+' days after the last one ended. Past that, the group decides by vote.'],
     ['Slip a vote in after voting closed','An entry that claims to be older than the entries it points back to is thrown out. Any vote that reaches phones long after its stated time is flagged for everyone and can be challenged.'],
-    ['Flood a group from a leaked invite','A leaked invite lets strangers read the group and ask to join, but nobody gets in without vouches, and requests vanish after '+REQUEST_DAYS+' days. If an invite leaks badly, the members can start a fresh group and carry on there.'],
+    ['Flood a group from a leaked invite, with or without a VPN','The program never looks at internet addresses, so hiding behind a VPN gains nothing. Each request to join takes a phone a second or two of work, so one is easy and thousands are not. Nobody gets in without vouches, and requests vanish after '+REQUEST_DAYS+' days. If an invite leaks badly, the members can start a fresh group and carry on there.'],
     ['Forge, change or delete someone\'s entries','Every entry is signed by its maker\'s phone. Forged and altered entries are turned away, and a missing entry shows up because later entries point back to it.'],
     ['Run a relay that plays games','Every entry goes to several relays run by different people. One relay holding entries back or feeding in junk changes nothing.'],
   ];
@@ -949,7 +956,8 @@ const ACT={
   vouch(el){ if(add('vouch',{member:el.dataset.m}))toast('Vouch recorded.'); render(); },
   confirmSeat(el){ if(add('seat_confirm',{member:el.dataset.m}))toast('Confirmed as a founder.'); render(); },
   requestJoin(f){ const name=val(f,'name'),household=val(f,'household'),seat=val(f,'seat'); if(!name||!household)return;
-    if(add('request_join',{name,household,seat:seat===''?null:Number(seat)}))toast('Asked. Members will see your request. Now back up your key under Invite & sync.'); tab='home'; render(); },
+    const b=f.querySelector('button[type=submit]'); if(b){b.disabled=true;b.textContent='Getting your request ready…';}
+    setTimeout(()=>{ if(add('request_join',{name,household,seat:seat===''?null:Number(seat)}))toast('Asked. Members will see your request. Now back up your key under Invite & sync.'); tab='home'; render(); },60); },
   leave(){ if(!confirmTwice('leave','Tap again to leave the group.'))return; if(add('leave',{}))toast('You have left. Your votes still count; your name no longer shows.'); render(); },
   leaveDevice(){ if(!confirmTwice('rm','Tap again to remove this group from this phone.'))return; disconnect(); delete L.groups[L.active]; L.active=null; save(); render(); },
   openChallenge(el){ pendingChallenge={type:el.dataset.type,target:el.dataset.target}; tab='disputes'; render(); window.scrollTo(0,0); },
@@ -987,7 +995,7 @@ const ACT={
     const gid=rand(32), sk=rand(32);
     const g={id:gid,name:val(f,'gname')||'Our group',key:rand(32),relays:relays.length?relays:DEFAULT_RELAYS.slice(),genesisId:null,sk,pk:pubOf(sk),events:{},seen:{},outbox:[]};
     L.groups[gid]=g; L.active=gid;
-    const inner={v:1,g:gid,type:'genesis',t:Date.now(),data:{name:g.name,settings:cleanSettings(settings),seats},prev:[]};
+    const inner={v:1,g:gid,type:'genesis',t:Date.now(),data:{name:g.name,settings:cleanSettings(settings),seats,joinWork:JOIN_WORK},prev:[]};
     const ev=seal(g,sk,inner); g.genesisId=ev.id; g.events[ev.id]=ev; g.seen[ev.id]=Date.now();
     save(); keepStorage(); startView=null; tab='invite'; connect(); publish(ev); render(); toast('Your group is started. Send the invite to the other founders, and back up your key below.');
   },
