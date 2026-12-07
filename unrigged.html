@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unrigged · A Group Decides Together</title>
+<meta name="description" content="A group decides together, and nobody can tilt it. Each person acts only as themselves from their own phone. Groups share their record through free public relays; nobody owns the server.">
+<style>
+:root{
+  --paper:#f6f2e9; --card:#fffdf8; --ink:#1f2a33; --soft:#56606a; --muted:#737b83; --line:#e2d9c6;
+  --accent:#2e6b4f; --accent-ink:#ffffff; --accent-soft:#e3f0e8; --warn:#8f5400; --warn-soft:#fdf2df;
+  --bad:#a8322d; --bad-soft:#fbeaea; --blue:#245b85; --blue-soft:#e6f0f8; --chip:#efe9dc; --head:#1f2a33; --head-ink:#f6f2e9;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#171c21; --card:#20262c; --ink:#e9e6df; --soft:#b9bec3; --muted:#959ca3; --line:#343c44;
+  --accent:#5fb38a; --accent-ink:#0f1a14; --accent-soft:#1f3329; --warn:#e3a649; --warn-soft:#3a2d17;
+  --bad:#e6786f; --bad-soft:#3a2120; --blue:#7db3dd; --blue-soft:#1d2c39; --chip:#2b3238; --head:#0e1215; --head-ink:#e9e6df;
+}}
+:root[data-theme="dark"]{
+  --paper:#171c21; --card:#20262c; --ink:#e9e6df; --soft:#b9bec3; --muted:#959ca3; --line:#343c44;
+  --accent:#5fb38a; --accent-ink:#0f1a14; --accent-soft:#1f3329; --warn:#e3a649; --warn-soft:#3a2d17;
+  --bad:#e6786f; --bad-soft:#3a2120; --blue:#7db3dd; --blue-soft:#1d2c39; --chip:#2b3238; --head:#0e1215; --head-ink:#e9e6df;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;line-height:1.25;margin:0 0 .4em}
+h1{font-size:1.5rem} h2{font-size:1.22rem} h3{font-size:1.05rem}
+p{margin:0 0 .7em}
+a{color:var(--blue)}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;padding:.55em .7em;border:1px solid var(--line);border-radius:8px;background:var(--card);min-width:0;font-size:16px}
+textarea{min-height:5.5em;resize:vertical}
+label{display:block;font-weight:600;font-size:.9rem;margin:.6em 0 .25em}
+.hint{font-size:.85rem;color:var(--muted);font-weight:400}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.35em;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);
+  padding:.55em 1em;border-radius:8px;cursor:pointer;font-weight:600;font-size:.92rem;line-height:1.2;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.small{padding:.4em .75em;font-size:.85rem}
+.btn.bad{background:transparent;border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+header.top{background:var(--head);color:var(--head-ink)}
+.top-in{max-width:960px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.brand{font-family:Georgia,serif;font-size:1.2rem;font-weight:700;min-width:0}
+.brand small{display:block;font-family:system-ui,sans-serif;font-size:.78rem;font-weight:400;opacity:.75}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.85rem}
+.who select{width:auto;max-width:170px;padding:.35em .5em;background:transparent;color:inherit;border-color:rgba(255,255,255,.35);font-size:.9rem}
+.who select option{color:#1f2a33}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
+nav.tabs{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.tabs-in{max-width:960px;margin:0 auto;padding:6px 12px;display:flex;flex-wrap:wrap;gap:6px}
+.tab{border:1px solid var(--line);background:transparent;border-radius:20px;padding:.42em .85em;cursor:pointer;font-size:.88rem;font-weight:600;color:var(--soft)}
+.tab[aria-current="page"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tab .count{display:inline-block;min-width:1.4em;padding:0 .35em;margin-left:.3em;border-radius:10px;background:var(--bad);color:#fff;font-size:.75rem}
+main{max-width:960px;margin:0 auto;padding:16px 16px 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.stats .card{margin:0}
+@media (max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+.chip{display:inline-block;background:var(--chip);border-radius:20px;padding:.1em .6em;font-size:.78rem;font-weight:600;color:var(--soft);white-space:nowrap}
+.chip.ok{background:var(--accent-soft);color:var(--accent)} .chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)} .chip.blue{background:var(--blue-soft);color:var(--blue)}
+.note{background:var(--warn-soft);border-left:4px solid var(--warn);padding:10px 12px;border-radius:6px;font-size:.92rem;margin-bottom:12px}
+.note.ok{background:var(--accent-soft);border-color:var(--accent)} .note.bad{background:var(--bad-soft);border-color:var(--bad)} .note.blue{background:var(--blue-soft);border-color:var(--blue)}
+.muted{color:var(--muted)} .small{font-size:.86rem}
+.list{list-style:none;margin:0;padding:0}
+.list>li{border-top:1px solid var(--line);padding:10px 0}
+.list>li:first-child{border-top:none}
+.bar{height:10px;background:var(--chip);border-radius:6px;overflow:hidden;display:flex}
+.bar span{display:block;height:100%}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8rem;word-break:break-all}
+.code{max-height:7.5em;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;word-break:break-all;background:var(--paper);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;user-select:all}
+details>summary{cursor:pointer;font-weight:600}
+.stat{font-family:Georgia,serif;font-size:1.6rem;font-weight:700;line-height:1}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:10px;
+  max-width:calc(100% - 32px);font-size:.92rem;z-index:20;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.toast.bad{background:var(--bad);color:#fff}
+.comment{background:var(--paper);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.92rem}
+.split{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+table.simple{width:100%;border-collapse:collapse;font-size:.9rem}
+table.simple td,table.simple th{border-top:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.tag{font-family:ui-monospace,Menlo,monospace;font-size:.72rem;color:var(--muted);font-weight:400}
+.sr{position:absolute;left:-9999px}
+.choice{display:block;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;cursor:pointer}
+.choice strong{font-family:Georgia,serif;font-size:1.1rem;display:block;margin-bottom:2px}
+@media (max-width:520px){h1{font-size:1.3rem}main{padding:12px 12px 80px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="brand" id="brand">Unrigged<small>A group decides together. Nobody can tilt it.</small></div>
+  <div class="who" id="who"></div>
+</div></header>
+<nav class="tabs" aria-label="Sections" id="tabs"></nav>
+<main id="main" tabindex="-1"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* Signing and encryption: the open-source "noble" libraries (secp256k1 Schnorr signatures, SHA-256,
+   XChaCha20-Poly1305), bundled in so this file needs nothing else to run. */
+var NC=(()=>{var Dt=Object.defineProperty;var wn=Object.getOwnPropertyDescriptor;var bn=Object.getOwnPropertyNames;var mn=Object.prototype.hasOwnProperty;var Ae=(e,t)=>{for(var n in t)Dt(e,n,{get:t[n],enumerable:!0})},En=(e,t,n,r)=>{if(t&&typeof t=="object"||typeof t=="function")for(let o of bn(t))!mn.call(e,o)&&o!==n&&Dt(e,o,{get:()=>t[o],enumerable:!(r=wn(t,o))||r.enumerable});return e};var Bn=e=>En(Dt({},"__esModule",{value:!0}),e);var xr={};Ae(xr,{bytesToHex:()=>Ue,hexToBytes:()=>Te,randomBytes:()=>vt,schnorr:()=>nn,sha256:()=>At,utf8ToBytes:()=>Yt,xchacha20poly1305:()=>yn});function Se(e){if(!Number.isSafeInteger(e)||e<0)throw new Error(`positive integer expected, not ${e}`)}function vn(e){return e instanceof Uint8Array||e!=null&&typeof e=="object"&&e.constructor.name==="Uint8Array"}function gt(e,...t){if(!vn(e))throw new Error("Uint8Array expected");if(t.length>0&&!t.includes(e.length))throw new Error(`Uint8Array expected of length ${t}, not of length=${e.length}`)}function Ie(e){if(typeof e!="function"||typeof e.create!="function")throw new Error("Hash should be wrapped by utils.wrapConstructor");Se(e.outputLen),Se(e.blockLen)}function Et(e,t=!0){if(e.destroyed)throw new Error("Hash instance has been destroyed");if(t&&e.finished)throw new Error("Hash#digest() has already been called")}function _e(e,t){gt(e);let n=t.outputLen;if(e.length<n)throw new Error(`digestInto() expects output buffer of length at least ${n}`)}var Tt=typeof globalThis=="object"&&"crypto"in globalThis?globalThis.crypto:void 0;var Ot=e=>new DataView(e.buffer,e.byteOffset,e.byteLength),et=(e,t)=>e<<32-t|e>>>t;var Br=new Uint8Array(new Uint32Array([287454020]).buffer)[0]===68;var An=Array.from({length:256},(e,t)=>t.toString(16).padStart(2,"0"));function Ue(e){gt(e);let t="";for(let n=0;n<e.length;n++)t+=An[e[n]];return t}var st={_0:48,_9:57,_A:65,_F:70,_a:97,_f:102};function Le(e){if(e>=st._0&&e<=st._9)return e-st._0;if(e>=st._A&&e<=st._F)return e-(st._A-10);if(e>=st._a&&e<=st._f)return e-(st._a-10)}function Te(e){if(typeof e!="string")throw new Error("hex string expected, got "+typeof e);let t=e.length,n=t/2;if(t%2)throw new Error("padded hex string expected, got unpadded hex of length "+t);let r=new Uint8Array(n);for(let o=0,s=0;o<n;o++,s+=2){let f=Le(e.charCodeAt(s)),i=Le(e.charCodeAt(s+1));if(f===void 0||i===void 0){let c=e[s]+e[s+1];throw new Error('hex string expected, got non-hex character "'+c+'" at index '+s)}r[o]=f*16+i}return r}function Yt(e){if(typeof e!="string")throw new Error(`utf8ToBytes expected string, got ${typeof e}`);return new Uint8Array(new TextEncoder().encode(e))}function It(e){return typeof e=="string"&&(e=Yt(e)),gt(e),e}function Oe(...e){let t=0;for(let r=0;r<e.length;r++){let o=e[r];gt(o),t+=o.length}let n=new Uint8Array(t);for(let r=0,o=0;r<e.length;r++){let s=e[r];n.set(s,o),o+=s.length}return n}var Bt=class{clone(){return this._cloneInto()}},vr={}.toString;function Ne(e){let t=r=>e().update(It(r)).digest(),n=e();return t.outputLen=n.outputLen,t.blockLen=n.blockLen,t.create=()=>e(),t}function vt(e=32){if(Tt&&typeof Tt.getRandomValues=="function")return Tt.getRandomValues(new Uint8Array(e));throw new Error("crypto.getRandomValues must be defined")}function Sn(e,t,n,r){if(typeof e.setBigUint64=="function")return e.setBigUint64(t,n,r);let o=BigInt(32),s=BigInt(4294967295),f=Number(n>>o&s),i=Number(n&s),c=r?4:0,a=r?0:4;e.setUint32(t+c,f,r),e.setUint32(t+a,i,r)}var qe=(e,t,n)=>e&t^~e&n,Re=(e,t,n)=>e&t^e&n^t&n,Nt=class extends Bt{constructor(t,n,r,o){super(),this.blockLen=t,this.outputLen=n,this.padOffset=r,this.isLE=o,this.finished=!1,this.length=0,this.pos=0,this.destroyed=!1,this.buffer=new Uint8Array(t),this.view=Ot(this.buffer)}update(t){Et(this);let{view:n,buffer:r,blockLen:o}=this;t=It(t);let s=t.length;for(let f=0;f<s;){let i=Math.min(o-this.pos,s-f);if(i===o){let c=Ot(t);for(;o<=s-f;f+=o)this.process(c,f);continue}r.set(t.subarray(f,f+i),this.pos),this.pos+=i,f+=i,this.pos===o&&(this.process(n,0),this.pos=0)}return this.length+=t.length,this.roundClean(),this}digestInto(t){Et(this),_e(t,this),this.finished=!0;let{buffer:n,view:r,blockLen:o,isLE:s}=this,{pos:f}=this;n[f++]=128,this.buffer.subarray(f).fill(0),this.padOffset>o-f&&(this.process(r,0),f=0);for(let l=f;l<o;l++)n[l]=0;Sn(r,o-8,BigInt(this.length*8),s),this.process(r,0);let i=Ot(t),c=this.outputLen;if(c%4)throw new Error("_sha2: outputLen should be aligned to 32bit");let a=c/4,d=this.get();if(a>d.length)throw new Error("_sha2: outputLen bigger than state");for(let l=0;l<a;l++)i.setUint32(4*l,d[l],s)}digest(){let{buffer:t,outputLen:n}=this;this.digestInto(t);let r=t.slice(0,n);return this.destroy(),r}_cloneInto(t){t||(t=new this.constructor),t.set(...this.get());let{blockLen:n,buffer:r,length:o,finished:s,destroyed:f,pos:i}=this;return t.length=o,t.pos=i,t.finished=s,t.destroyed=f,o%n&&t.buffer.set(r),t}};var In=new Uint32Array([1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298]),ut=new Uint32Array([1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225]),lt=new Uint32Array(64),Gt=class extends Nt{constructor(){super(64,32,8,!1),this.A=ut[0]|0,this.B=ut[1]|0,this.C=ut[2]|0,this.D=ut[3]|0,this.E=ut[4]|0,this.F=ut[5]|0,this.G=ut[6]|0,this.H=ut[7]|0}get(){let{A:t,B:n,C:r,D:o,E:s,F:f,G:i,H:c}=this;return[t,n,r,o,s,f,i,c]}set(t,n,r,o,s,f,i,c){this.A=t|0,this.B=n|0,this.C=r|0,this.D=o|0,this.E=s|0,this.F=f|0,this.G=i|0,this.H=c|0}process(t,n){for(let l=0;l<16;l++,n+=4)lt[l]=t.getUint32(n,!1);for(let l=16;l<64;l++){let E=lt[l-15],b=lt[l-2],x=et(E,7)^et(E,18)^E>>>3,u=et(b,17)^et(b,19)^b>>>10;lt[l]=u+lt[l-7]+x+lt[l-16]|0}let{A:r,B:o,C:s,D:f,E:i,F:c,G:a,H:d}=this;for(let l=0;l<64;l++){let E=et(i,6)^et(i,11)^et(i,25),b=d+E+qe(i,c,a)+In[l]+lt[l]|0,u=(et(r,2)^et(r,13)^et(r,22))+Re(r,o,s)|0;d=a,a=c,c=i,i=f+b|0,f=s,s=o,o=r,r=b+u|0}r=r+this.A|0,o=o+this.B|0,s=s+this.C|0,f=f+this.D|0,i=i+this.E|0,c=c+this.F|0,a=a+this.G|0,d=d+this.H|0,this.set(r,o,s,f,i,c,a,d)}roundClean(){lt.fill(0)}destroy(){this.set(0,0,0,0,0,0,0,0),this.buffer.fill(0)}};var At=Ne(()=>new Gt);var qt=class extends Bt{constructor(t,n){super(),this.finished=!1,this.destroyed=!1,Ie(t);let r=It(n);if(this.iHash=t.create(),typeof this.iHash.update!="function")throw new Error("Expected instance of class which extends utils.Hash");this.blockLen=this.iHash.blockLen,this.outputLen=this.iHash.outputLen;let o=this.blockLen,s=new Uint8Array(o);s.set(r.length>o?t.create().update(r).digest():r);for(let f=0;f<s.length;f++)s[f]^=54;this.iHash.update(s),this.oHash=t.create();for(let f=0;f<s.length;f++)s[f]^=106;this.oHash.update(s),s.fill(0)}update(t){return Et(this),this.iHash.update(t),this}digestInto(t){Et(this),gt(t,this.outputLen),this.finished=!0,this.iHash.digestInto(t),this.oHash.update(t),this.oHash.digestInto(t),this.destroy()}digest(){let t=new Uint8Array(this.oHash.outputLen);return this.digestInto(t),t}_cloneInto(t){t||(t=Object.create(Object.getPrototypeOf(this),{}));let{oHash:n,iHash:r,finished:o,destroyed:s,blockLen:f,outputLen:i}=this;return t=t,t.finished=o,t.destroyed=s,t.blockLen=f,t.outputLen=i,t.oHash=n._cloneInto(t.oHash),t.iHash=r._cloneInto(t.iHash),t}destroy(){this.destroyed=!0,this.oHash.destroy(),this.iHash.destroy()}},Wt=(e,t,n)=>new qt(e,t).update(n).digest();Wt.create=(e,t)=>new qt(e,t);var Ft={};Ae(Ft,{abytes:()=>St,bitGet:()=>qn,bitLen:()=>Nn,bitMask:()=>_t,bitSet:()=>Rn,bytesToHex:()=>pt,bytesToNumberBE:()=>D,bytesToNumberLE:()=>Ht,concatBytes:()=>ft,createHmacDrbg:()=>Jt,ensureBytes:()=>k,equalBytes:()=>Tn,hexToBytes:()=>xt,hexToNumber:()=>Qt,isBytes:()=>dt,numberToBytesBE:()=>nt,numberToBytesLE:()=>Ct,numberToHexUnpadded:()=>Ve,numberToVarBytesBE:()=>Un,utf8ToBytes:()=>On,validateObject:()=>ht});var $e=BigInt(0),Rt=BigInt(1),_n=BigInt(2);function dt(e){return e instanceof Uint8Array||e!=null&&typeof e=="object"&&e.constructor.name==="Uint8Array"}function St(e){if(!dt(e))throw new Error("Uint8Array expected")}var Ln=Array.from({length:256},(e,t)=>t.toString(16).padStart(2,"0"));function pt(e){St(e);let t="";for(let n=0;n<e.length;n++)t+=Ln[e[n]];return t}function Ve(e){let t=e.toString(16);return t.length&1?`0${t}`:t}function Qt(e){if(typeof e!="string")throw new Error("hex string expected, got "+typeof e);return BigInt(e===""?"0":`0x${e}`)}var it={_0:48,_9:57,_A:65,_F:70,_a:97,_f:102};function He(e){if(e>=it._0&&e<=it._9)return e-it._0;if(e>=it._A&&e<=it._F)return e-(it._A-10);if(e>=it._a&&e<=it._f)return e-(it._a-10)}function xt(e){if(typeof e!="string")throw new Error("hex string expected, got "+typeof e);let t=e.length,n=t/2;if(t%2)throw new Error("padded hex string expected, got unpadded hex of length "+t);let r=new Uint8Array(n);for(let o=0,s=0;o<n;o++,s+=2){let f=He(e.charCodeAt(s)),i=He(e.charCodeAt(s+1));if(f===void 0||i===void 0){let c=e[s]+e[s+1];throw new Error('hex string expected, got non-hex character "'+c+'" at index '+s)}r[o]=f*16+i}return r}function D(e){return Qt(pt(e))}function Ht(e){return St(e),Qt(pt(Uint8Array.from(e).reverse()))}function nt(e,t){return xt(e.toString(16).padStart(t*2,"0"))}function Ct(e,t){return nt(e,t).reverse()}function Un(e){return xt(Ve(e))}function k(e,t,n){let r;if(typeof t=="string")try{r=xt(t)}catch(s){throw new Error(`${e} must be valid hex string, got "${t}". Cause: ${s}`)}else if(dt(t))r=Uint8Array.from(t);else throw new Error(`${e} must be hex string or Uint8Array`);let o=r.length;if(typeof n=="number"&&o!==n)throw new Error(`${e} expected ${n} bytes, got ${o}`);return r}function ft(...e){let t=0;for(let r=0;r<e.length;r++){let o=e[r];St(o),t+=o.length}let n=new Uint8Array(t);for(let r=0,o=0;r<e.length;r++){let s=e[r];n.set(s,o),o+=s.length}return n}function Tn(e,t){if(e.length!==t.length)return!1;let n=0;for(let r=0;r<e.length;r++)n|=e[r]^t[r];return n===0}function On(e){if(typeof e!="string")throw new Error(`utf8ToBytes expected string, got ${typeof e}`);return new Uint8Array(new TextEncoder().encode(e))}function Nn(e){let t;for(t=0;e>$e;e>>=Rt,t+=1);return t}function qn(e,t){return e>>BigInt(t)&Rt}function Rn(e,t,n){return e|(n?Rt:$e)<<BigInt(t)}var _t=e=>(_n<<BigInt(e-1))-Rt,Xt=e=>new Uint8Array(e),Ce=e=>Uint8Array.from(e);function Jt(e,t,n){if(typeof e!="number"||e<2)throw new Error("hashLen must be a number");if(typeof t!="number"||t<2)throw new Error("qByteLen must be a number");if(typeof n!="function")throw new Error("hmacFn must be a function");let r=Xt(e),o=Xt(e),s=0,f=()=>{r.fill(1),o.fill(0),s=0},i=(...l)=>n(o,r,...l),c=(l=Xt())=>{o=i(Ce([0]),l),r=i(),l.length!==0&&(o=i(Ce([1]),l),r=i())},a=()=>{if(s++>=1e3)throw new Error("drbg: tried 1000 values");let l=0,E=[];for(;l<t;){r=i();let b=r.slice();E.push(b),l+=r.length}return ft(...E)};return(l,E)=>{f(),c(l);let b;for(;!(b=E(a()));)c();return f(),b}}var Hn={bigint:e=>typeof e=="bigint",function:e=>typeof e=="function",boolean:e=>typeof e=="boolean",string:e=>typeof e=="string",stringOrUint8Array:e=>typeof e=="string"||dt(e),isSafeInteger:e=>Number.isSafeInteger(e),array:e=>Array.isArray(e),field:(e,t)=>t.Fp.isValid(e),hash:e=>typeof e=="function"&&Number.isSafeInteger(e.outputLen)};function ht(e,t,n={}){let r=(o,s,f)=>{let i=Hn[s];if(typeof i!="function")throw new Error(`Invalid validator "${s}", expected function`);let c=e[o];if(!(f&&c===void 0)&&!i(c,e))throw new Error(`Invalid param ${String(o)}=${c} (${typeof c}), expected ${s}`)};for(let[o,s]of Object.entries(t))r(o,s,!1);for(let[o,s]of Object.entries(n))r(o,s,!0);return e}var z=BigInt(0),Z=BigInt(1),yt=BigInt(2),Cn=BigInt(3),te=BigInt(4),je=BigInt(5),Ze=BigInt(8),$n=BigInt(9),Vn=BigInt(16);function K(e,t){let n=e%t;return n>=z?n:t+n}function jn(e,t,n){if(n<=z||t<z)throw new Error("Expected power/modulo > 0");if(n===Z)return z;let r=Z;for(;t>z;)t&Z&&(r=r*e%n),e=e*e%n,t>>=Z;return r}function J(e,t,n){let r=e;for(;t-- >z;)r*=r,r%=n;return r}function $t(e,t){if(e===z||t<=z)throw new Error(`invert: expected positive integers, got n=${e} mod=${t}`);let n=K(e,t),r=t,o=z,s=Z,f=Z,i=z;for(;n!==z;){let a=r/n,d=r%n,l=o-f*a,E=s-i*a;r=n,n=d,o=f,s=i,f=l,i=E}if(r!==Z)throw new Error("invert: does not exist");return K(o,t)}function Zn(e){let t=(e-Z)/yt,n,r,o;for(n=e-Z,r=0;n%yt===z;n/=yt,r++);for(o=yt;o<e&&jn(o,t,e)!==e-Z;o++);if(r===1){let f=(e+Z)/te;return function(c,a){let d=c.pow(a,f);if(!c.eql(c.sqr(d),a))throw new Error("Cannot find square root");return d}}let s=(n+Z)/yt;return function(i,c){if(i.pow(c,t)===i.neg(i.ONE))throw new Error("Cannot find square root");let a=r,d=i.pow(i.mul(i.ONE,o),n),l=i.pow(c,s),E=i.pow(c,n);for(;!i.eql(E,i.ONE);){if(i.eql(E,i.ZERO))return i.ZERO;let b=1;for(let u=i.sqr(E);b<a&&!i.eql(u,i.ONE);b++)u=i.sqr(u);let x=i.pow(d,Z<<BigInt(a-b-1));d=i.sqr(x),l=i.mul(l,x),E=i.mul(E,d),a=b}return l}}function kn(e){if(e%te===Cn){let t=(e+Z)/te;return function(r,o){let s=r.pow(o,t);if(!r.eql(r.sqr(s),o))throw new Error("Cannot find square root");return s}}if(e%Ze===je){let t=(e-je)/Ze;return function(r,o){let s=r.mul(o,yt),f=r.pow(s,t),i=r.mul(o,f),c=r.mul(r.mul(i,yt),f),a=r.mul(i,r.sub(c,r.ONE));if(!r.eql(r.sqr(a),o))throw new Error("Cannot find square root");return a}}return e%Vn,Zn(e)}var Kn=["create","isValid","is0","neg","inv","sqrt","sqr","eql","add","sub","mul","pow","div","addN","subN","mulN","sqrN"];function ee(e){let t={ORDER:"bigint",MASK:"bigint",BYTES:"isSafeInteger",BITS:"isSafeInteger"},n=Kn.reduce((r,o)=>(r[o]="function",r),t);return ht(e,n)}function zn(e,t,n){if(n<z)throw new Error("Expected power > 0");if(n===z)return e.ONE;if(n===Z)return t;let r=e.ONE,o=t;for(;n>z;)n&Z&&(r=e.mul(r,o)),o=e.sqr(o),n>>=Z;return r}function Pn(e,t){let n=new Array(t.length),r=t.reduce((s,f,i)=>e.is0(f)?s:(n[i]=s,e.mul(s,f)),e.ONE),o=e.inv(r);return t.reduceRight((s,f,i)=>e.is0(f)?s:(n[i]=e.mul(s,n[i]),e.mul(s,f)),o),n}function ne(e,t){let n=t!==void 0?t:e.toString(2).length,r=Math.ceil(n/8);return{nBitLength:n,nByteLength:r}}function ke(e,t,n=!1,r={}){if(e<=z)throw new Error(`Expected Field ORDER > 0, got ${e}`);let{nBitLength:o,nByteLength:s}=ne(e,t);if(s>2048)throw new Error("Field lengths over 2048 bytes are not supported");let f=kn(e),i=Object.freeze({ORDER:e,BITS:o,BYTES:s,MASK:_t(o),ZERO:z,ONE:Z,create:c=>K(c,e),isValid:c=>{if(typeof c!="bigint")throw new Error(`Invalid field element: expected bigint, got ${typeof c}`);return z<=c&&c<e},is0:c=>c===z,isOdd:c=>(c&Z)===Z,neg:c=>K(-c,e),eql:(c,a)=>c===a,sqr:c=>K(c*c,e),add:(c,a)=>K(c+a,e),sub:(c,a)=>K(c-a,e),mul:(c,a)=>K(c*a,e),pow:(c,a)=>zn(i,c,a),div:(c,a)=>K(c*$t(a,e),e),sqrN:c=>c*c,addN:(c,a)=>c+a,subN:(c,a)=>c-a,mulN:(c,a)=>c*a,inv:c=>$t(c,e),sqrt:r.sqrt||(c=>f(i,c)),invertBatch:c=>Pn(i,c),cmov:(c,a,d)=>d?a:c,toBytes:c=>n?Ct(c,s):nt(c,s),fromBytes:c=>{if(c.length!==s)throw new Error(`Fp.fromBytes: expected ${s}, got ${c.length}`);return n?Ht(c):D(c)}});return Object.freeze(i)}function Ke(e){if(typeof e!="bigint")throw new Error("field order must be bigint");let t=e.toString(2).length;return Math.ceil(t/8)}function re(e){let t=Ke(e);return t+Math.ceil(t/2)}function ze(e,t,n=!1){let r=e.length,o=Ke(t),s=re(t);if(r<16||r<s||r>1024)throw new Error(`expected ${s}-1024 bytes of input, got ${r}`);let f=n?D(e):Ht(e),i=K(f,t-Z)+Z;return n?Ct(i,o):nt(i,o)}var Dn=BigInt(0),oe=BigInt(1);function Pe(e,t){let n=(o,s)=>{let f=s.negate();return o?f:s},r=o=>{let s=Math.ceil(t/o)+1,f=2**(o-1);return{windows:s,windowSize:f}};return{constTimeNegate:n,unsafeLadder(o,s){let f=e.ZERO,i=o;for(;s>Dn;)s&oe&&(f=f.add(i)),i=i.double(),s>>=oe;return f},precomputeWindow(o,s){let{windows:f,windowSize:i}=r(s),c=[],a=o,d=a;for(let l=0;l<f;l++){d=a,c.push(d);for(let E=1;E<i;E++)d=d.add(a),c.push(d);a=d.double()}return c},wNAF(o,s,f){let{windows:i,windowSize:c}=r(o),a=e.ZERO,d=e.BASE,l=BigInt(2**o-1),E=2**o,b=BigInt(o);for(let x=0;x<i;x++){let u=x*c,h=Number(f&l);f>>=b,h>c&&(h-=E,f+=oe);let p=u,m=u+Math.abs(h)-1,A=x%2!==0,O=h<0;h===0?d=d.add(n(A,s[p])):a=a.add(n(O,s[m]))}return{p:a,f:d}},wNAFCached(o,s,f,i){let c=o._WINDOW_SIZE||1,a=s.get(o);return a||(a=this.precomputeWindow(o,c),c!==1&&s.set(o,i(a))),this.wNAF(c,a,f)}}}function se(e){return ee(e.Fp),ht(e,{n:"bigint",h:"bigint",Gx:"field",Gy:"field"},{nBitLength:"isSafeInteger",nByteLength:"isSafeInteger"}),Object.freeze({...ne(e.n,e.nBitLength),...e,p:e.Fp.ORDER})}function Yn(e){let t=se(e);ht(t,{a:"field",b:"field"},{allowedPrivateKeyLengths:"array",wrapPrivateKey:"boolean",isTorsionFree:"function",clearCofactor:"function",allowInfinityPoint:"boolean",fromBytes:"function",toBytes:"function"});let{endo:n,Fp:r,a:o}=t;if(n){if(!r.eql(o,r.ZERO))throw new Error("Endomorphism can only be defined for Koblitz curves that have a=0");if(typeof n!="object"||typeof n.beta!="bigint"||typeof n.splitScalar!="function")throw new Error("Expected endomorphism with beta: bigint and splitScalar: function")}return Object.freeze({...t})}var{bytesToNumberBE:Gn,hexToBytes:Wn}=Ft,wt={Err:class extends Error{constructor(t=""){super(t)}},_parseInt(e){let{Err:t}=wt;if(e.length<2||e[0]!==2)throw new t("Invalid signature integer tag");let n=e[1],r=e.subarray(2,n+2);if(!n||r.length!==n)throw new t("Invalid signature integer: wrong length");if(r[0]&128)throw new t("Invalid signature integer: negative");if(r[0]===0&&!(r[1]&128))throw new t("Invalid signature integer: unnecessary leading zero");return{d:Gn(r),l:e.subarray(n+2)}},toSig(e){let{Err:t}=wt,n=typeof e=="string"?Wn(e):e;St(n);let r=n.length;if(r<2||n[0]!=48)throw new t("Invalid signature tag");if(n[1]!==r-2)throw new t("Invalid signature: incorrect length");let{d:o,l:s}=wt._parseInt(n.subarray(2)),{d:f,l:i}=wt._parseInt(s);if(i.length)throw new t("Invalid signature: left bytes after parsing");return{r:o,s:f}},hexFromSig(e){let t=a=>Number.parseInt(a[0],16)&8?"00"+a:a,n=a=>{let d=a.toString(16);return d.length&1?`0${d}`:d},r=t(n(e.s)),o=t(n(e.r)),s=r.length/2,f=o.length/2,i=n(s),c=n(f);return`30${n(f+s+4)}02${c}${o}02${i}${r}`}},ct=BigInt(0),tt=BigInt(1),kr=BigInt(2),Me=BigInt(3),Kr=BigInt(4);function Xn(e){let t=Yn(e),{Fp:n}=t,r=t.toBytes||((x,u,h)=>{let p=u.toAffine();return ft(Uint8Array.from([4]),n.toBytes(p.x),n.toBytes(p.y))}),o=t.fromBytes||(x=>{let u=x.subarray(1),h=n.fromBytes(u.subarray(0,n.BYTES)),p=n.fromBytes(u.subarray(n.BYTES,2*n.BYTES));return{x:h,y:p}});function s(x){let{a:u,b:h}=t,p=n.sqr(x),m=n.mul(p,x);return n.add(n.add(m,n.mul(x,u)),h)}if(!n.eql(n.sqr(t.Gy),s(t.Gx)))throw new Error("bad generator point: equation left != right");function f(x){return typeof x=="bigint"&&ct<x&&x<t.n}function i(x){if(!f(x))throw new Error("Expected valid bigint: 0 < bigint < curve.n")}function c(x){let{allowedPrivateKeyLengths:u,nByteLength:h,wrapPrivateKey:p,n:m}=t;if(u&&typeof x!="bigint"){if(dt(x)&&(x=pt(x)),typeof x!="string"||!u.includes(x.length))throw new Error("Invalid key");x=x.padStart(h*2,"0")}let A;try{A=typeof x=="bigint"?x:D(k("private key",x,h))}catch{throw new Error(`private key must be ${h} bytes, hex or bigint, not ${typeof x}`)}return p&&(A=K(A,m)),i(A),A}let a=new Map;function d(x){if(!(x instanceof l))throw new Error("ProjectivePoint expected")}class l{constructor(u,h,p){if(this.px=u,this.py=h,this.pz=p,u==null||!n.isValid(u))throw new Error("x required");if(h==null||!n.isValid(h))throw new Error("y required");if(p==null||!n.isValid(p))throw new Error("z required")}static fromAffine(u){let{x:h,y:p}=u||{};if(!u||!n.isValid(h)||!n.isValid(p))throw new Error("invalid affine point");if(u instanceof l)throw new Error("projective point not allowed");let m=A=>n.eql(A,n.ZERO);return m(h)&&m(p)?l.ZERO:new l(h,p,n.ONE)}get x(){return this.toAffine().x}get y(){return this.toAffine().y}static normalizeZ(u){let h=n.invertBatch(u.map(p=>p.pz));return u.map((p,m)=>p.toAffine(h[m])).map(l.fromAffine)}static fromHex(u){let h=l.fromAffine(o(k("pointHex",u)));return h.assertValidity(),h}static fromPrivateKey(u){return l.BASE.multiply(c(u))}_setWindowSize(u){this._WINDOW_SIZE=u,a.delete(this)}assertValidity(){if(this.is0()){if(t.allowInfinityPoint&&!n.is0(this.py))return;throw new Error("bad point: ZERO")}let{x:u,y:h}=this.toAffine();if(!n.isValid(u)||!n.isValid(h))throw new Error("bad point: x or y not FE");let p=n.sqr(h),m=s(u);if(!n.eql(p,m))throw new Error("bad point: equation left != right");if(!this.isTorsionFree())throw new Error("bad point: not in prime-order subgroup")}hasEvenY(){let{y:u}=this.toAffine();if(n.isOdd)return!n.isOdd(u);throw new Error("Field doesn't support isOdd")}equals(u){d(u);let{px:h,py:p,pz:m}=this,{px:A,py:O,pz:N}=u,B=n.eql(n.mul(h,N),n.mul(A,m)),I=n.eql(n.mul(p,N),n.mul(O,m));return B&&I}negate(){return new l(this.px,n.neg(this.py),this.pz)}double(){let{a:u,b:h}=t,p=n.mul(h,Me),{px:m,py:A,pz:O}=this,N=n.ZERO,B=n.ZERO,I=n.ZERO,L=n.mul(m,m),$=n.mul(A,A),T=n.mul(O,O),_=n.mul(m,A);return _=n.add(_,_),I=n.mul(m,O),I=n.add(I,I),N=n.mul(u,I),B=n.mul(p,T),B=n.add(N,B),N=n.sub($,B),B=n.add($,B),B=n.mul(N,B),N=n.mul(_,N),I=n.mul(p,I),T=n.mul(u,T),_=n.sub(L,T),_=n.mul(u,_),_=n.add(_,I),I=n.add(L,L),L=n.add(I,L),L=n.add(L,T),L=n.mul(L,_),B=n.add(B,L),T=n.mul(A,O),T=n.add(T,T),L=n.mul(T,_),N=n.sub(N,L),I=n.mul(T,$),I=n.add(I,I),I=n.add(I,I),new l(N,B,I)}add(u){d(u);let{px:h,py:p,pz:m}=this,{px:A,py:O,pz:N}=u,B=n.ZERO,I=n.ZERO,L=n.ZERO,$=t.a,T=n.mul(t.b,Me),_=n.mul(h,A),R=n.mul(p,O),H=n.mul(m,N),j=n.add(h,p),g=n.add(A,O);j=n.mul(j,g),g=n.add(_,R),j=n.sub(j,g),g=n.add(h,m);let y=n.add(A,N);return g=n.mul(g,y),y=n.add(_,H),g=n.sub(g,y),y=n.add(p,m),B=n.add(O,N),y=n.mul(y,B),B=n.add(R,H),y=n.sub(y,B),L=n.mul($,g),B=n.mul(T,H),L=n.add(B,L),B=n.sub(R,L),L=n.add(R,L),I=n.mul(B,L),R=n.add(_,_),R=n.add(R,_),H=n.mul($,H),g=n.mul(T,g),R=n.add(R,H),H=n.sub(_,H),H=n.mul($,H),g=n.add(g,H),_=n.mul(R,g),I=n.add(I,_),_=n.mul(y,g),B=n.mul(j,B),B=n.sub(B,_),_=n.mul(j,R),L=n.mul(y,L),L=n.add(L,_),new l(B,I,L)}subtract(u){return this.add(u.negate())}is0(){return this.equals(l.ZERO)}wNAF(u){return b.wNAFCached(this,a,u,h=>{let p=n.invertBatch(h.map(m=>m.pz));return h.map((m,A)=>m.toAffine(p[A])).map(l.fromAffine)})}multiplyUnsafe(u){let h=l.ZERO;if(u===ct)return h;if(i(u),u===tt)return this;let{endo:p}=t;if(!p)return b.unsafeLadder(this,u);let{k1neg:m,k1:A,k2neg:O,k2:N}=p.splitScalar(u),B=h,I=h,L=this;for(;A>ct||N>ct;)A&tt&&(B=B.add(L)),N&tt&&(I=I.add(L)),L=L.double(),A>>=tt,N>>=tt;return m&&(B=B.negate()),O&&(I=I.negate()),I=new l(n.mul(I.px,p.beta),I.py,I.pz),B.add(I)}multiply(u){i(u);let h=u,p,m,{endo:A}=t;if(A){let{k1neg:O,k1:N,k2neg:B,k2:I}=A.splitScalar(h),{p:L,f:$}=this.wNAF(N),{p:T,f:_}=this.wNAF(I);L=b.constTimeNegate(O,L),T=b.constTimeNegate(B,T),T=new l(n.mul(T.px,A.beta),T.py,T.pz),p=L.add(T),m=$.add(_)}else{let{p:O,f:N}=this.wNAF(h);p=O,m=N}return l.normalizeZ([p,m])[0]}multiplyAndAddUnsafe(u,h,p){let m=l.BASE,A=(N,B)=>B===ct||B===tt||!N.equals(m)?N.multiplyUnsafe(B):N.multiply(B),O=A(this,h).add(A(u,p));return O.is0()?void 0:O}toAffine(u){let{px:h,py:p,pz:m}=this,A=this.is0();u==null&&(u=A?n.ONE:n.inv(m));let O=n.mul(h,u),N=n.mul(p,u),B=n.mul(m,u);if(A)return{x:n.ZERO,y:n.ZERO};if(!n.eql(B,n.ONE))throw new Error("invZ was invalid");return{x:O,y:N}}isTorsionFree(){let{h:u,isTorsionFree:h}=t;if(u===tt)return!0;if(h)return h(l,this);throw new Error("isTorsionFree() has not been declared for the elliptic curve")}clearCofactor(){let{h:u,clearCofactor:h}=t;return u===tt?this:h?h(l,this):this.multiplyUnsafe(t.h)}toRawBytes(u=!0){return this.assertValidity(),r(l,this,u)}toHex(u=!0){return pt(this.toRawBytes(u))}}l.BASE=new l(t.Gx,t.Gy,n.ONE),l.ZERO=new l(n.ZERO,n.ONE,n.ZERO);let E=t.nBitLength,b=Pe(l,t.endo?Math.ceil(E/2):E);return{CURVE:t,ProjectivePoint:l,normPrivateKeyToScalar:c,weierstrassEquation:s,isWithinCurveOrder:f}}function Qn(e){let t=se(e);return ht(t,{hash:"hash",hmac:"function",randomBytes:"function"},{bits2int:"function",bits2int_modN:"function",lowS:"boolean"}),Object.freeze({lowS:!0,...t})}function De(e){let t=Qn(e),{Fp:n,n:r}=t,o=n.BYTES+1,s=2*n.BYTES+1;function f(g){return ct<g&&g<n.ORDER}function i(g){return K(g,r)}function c(g){return $t(g,r)}let{ProjectivePoint:a,normPrivateKeyToScalar:d,weierstrassEquation:l,isWithinCurveOrder:E}=Xn({...t,toBytes(g,y,S){let U=y.toAffine(),w=n.toBytes(U.x),q=ft;return S?q(Uint8Array.from([y.hasEvenY()?2:3]),w):q(Uint8Array.from([4]),w,n.toBytes(U.y))},fromBytes(g){let y=g.length,S=g[0],U=g.subarray(1);if(y===o&&(S===2||S===3)){let w=D(U);if(!f(w))throw new Error("Point is not on curve");let q=l(w),V;try{V=n.sqrt(q)}catch(M){let G=M instanceof Error?": "+M.message:"";throw new Error("Point is not on curve"+G)}let C=(V&tt)===tt;return(S&1)===1!==C&&(V=n.neg(V)),{x:w,y:V}}else if(y===s&&S===4){let w=n.fromBytes(U.subarray(0,n.BYTES)),q=n.fromBytes(U.subarray(n.BYTES,2*n.BYTES));return{x:w,y:q}}else throw new Error(`Point of length ${y} was invalid. Expected ${o} compressed bytes or ${s} uncompressed bytes`)}}),b=g=>pt(nt(g,t.nByteLength));function x(g){let y=r>>tt;return g>y}function u(g){return x(g)?i(-g):g}let h=(g,y,S)=>D(g.slice(y,S));class p{constructor(y,S,U){this.r=y,this.s=S,this.recovery=U,this.assertValidity()}static fromCompact(y){let S=t.nByteLength;return y=k("compactSignature",y,S*2),new p(h(y,0,S),h(y,S,2*S))}static fromDER(y){let{r:S,s:U}=wt.toSig(k("DER",y));return new p(S,U)}assertValidity(){if(!E(this.r))throw new Error("r must be 0 < r < CURVE.n");if(!E(this.s))throw new Error("s must be 0 < s < CURVE.n")}addRecoveryBit(y){return new p(this.r,this.s,y)}recoverPublicKey(y){let{r:S,s:U,recovery:w}=this,q=I(k("msgHash",y));if(w==null||![0,1,2,3].includes(w))throw new Error("recovery id invalid");let V=w===2||w===3?S+t.n:S;if(V>=n.ORDER)throw new Error("recovery id 2 or 3 invalid");let C=w&1?"03":"02",P=a.fromHex(C+b(V)),M=c(V),G=i(-q*M),F=i(U*M),W=a.BASE.multiplyAndAddUnsafe(P,G,F);if(!W)throw new Error("point at infinify");return W.assertValidity(),W}hasHighS(){return x(this.s)}normalizeS(){return this.hasHighS()?new p(this.r,i(-this.s),this.recovery):this}toDERRawBytes(){return xt(this.toDERHex())}toDERHex(){return wt.hexFromSig({r:this.r,s:this.s})}toCompactRawBytes(){return xt(this.toCompactHex())}toCompactHex(){return b(this.r)+b(this.s)}}let m={isValidPrivateKey(g){try{return d(g),!0}catch{return!1}},normPrivateKeyToScalar:d,randomPrivateKey:()=>{let g=re(t.n);return ze(t.randomBytes(g),t.n)},precompute(g=8,y=a.BASE){return y._setWindowSize(g),y.multiply(BigInt(3)),y}};function A(g,y=!0){return a.fromPrivateKey(g).toRawBytes(y)}function O(g){let y=dt(g),S=typeof g=="string",U=(y||S)&&g.length;return y?U===o||U===s:S?U===2*o||U===2*s:g instanceof a}function N(g,y,S=!0){if(O(g))throw new Error("first arg must be private key");if(!O(y))throw new Error("second arg must be public key");return a.fromHex(y).multiply(d(g)).toRawBytes(S)}let B=t.bits2int||function(g){let y=D(g),S=g.length*8-t.nBitLength;return S>0?y>>BigInt(S):y},I=t.bits2int_modN||function(g){return i(B(g))},L=_t(t.nBitLength);function $(g){if(typeof g!="bigint")throw new Error("bigint expected");if(!(ct<=g&&g<L))throw new Error(`bigint expected < 2^${t.nBitLength}`);return nt(g,t.nByteLength)}function T(g,y,S=_){if(["recovered","canonical"].some(X=>X in S))throw new Error("sign() legacy options not supported");let{hash:U,randomBytes:w}=t,{lowS:q,prehash:V,extraEntropy:C}=S;q==null&&(q=!0),g=k("msgHash",g),V&&(g=k("prehashed msgHash",U(g)));let P=I(g),M=d(y),G=[$(M),$(P)];if(C!=null&&C!==!1){let X=C===!0?w(n.BYTES):C;G.push(k("extraEntropy",X))}let F=ft(...G),W=P;function rt(X){let bt=B(X);if(!E(bt))return;let Ee=c(bt),ot=a.BASE.multiply(bt).toAffine(),mt=i(ot.x);if(mt===ct)return;let Ut=i(Ee*i(W+mt*M));if(Ut===ct)return;let Be=(ot.x===mt?0:2)|Number(ot.y&tt),ve=Ut;return q&&x(Ut)&&(ve=u(Ut),Be^=1),new p(mt,ve,Be)}return{seed:F,k2sig:rt}}let _={lowS:t.lowS,prehash:!1},R={lowS:t.lowS,prehash:!1};function H(g,y,S=_){let{seed:U,k2sig:w}=T(g,y,S),q=t;return Jt(q.hash.outputLen,q.nByteLength,q.hmac)(U,w)}a.BASE._setWindowSize(8);function j(g,y,S,U=R){let w=g;if(y=k("msgHash",y),S=k("publicKey",S),"strict"in U)throw new Error("options.strict was renamed to lowS");let{lowS:q,prehash:V}=U,C,P;try{if(typeof w=="string"||dt(w))try{C=p.fromDER(w)}catch(ot){if(!(ot instanceof wt.Err))throw ot;C=p.fromCompact(w)}else if(typeof w=="object"&&typeof w.r=="bigint"&&typeof w.s=="bigint"){let{r:ot,s:mt}=w;C=new p(ot,mt)}else throw new Error("PARSE");P=a.fromHex(S)}catch(ot){if(ot.message==="PARSE")throw new Error("signature must be Signature instance, Uint8Array or hex string");return!1}if(q&&C.hasHighS())return!1;V&&(y=t.hash(y));let{r:M,s:G}=C,F=I(y),W=c(G),rt=i(F*W),X=i(M*W),bt=a.BASE.multiplyAndAddUnsafe(P,rt,X)?.toAffine();return bt?i(bt.x)===M:!1}return{CURVE:t,getPublicKey:A,getSharedSecret:N,sign:H,verify:j,ProjectivePoint:a,Signature:p,utils:m}}function Jn(e){return{hash:e,hmac:(t,...n)=>Wt(e,t,Oe(...n)),randomBytes:vt}}function Ye(e,t){let n=r=>De({...e,...Jn(r)});return Object.freeze({...n(t),create:n})}var kt=BigInt("0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f"),Vt=BigInt("0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141"),Xe=BigInt(1),jt=BigInt(2),Ge=(e,t)=>(e+t/jt)/t;function Qe(e){let t=kt,n=BigInt(3),r=BigInt(6),o=BigInt(11),s=BigInt(22),f=BigInt(23),i=BigInt(44),c=BigInt(88),a=e*e*e%t,d=a*a*e%t,l=J(d,n,t)*d%t,E=J(l,n,t)*d%t,b=J(E,jt,t)*a%t,x=J(b,o,t)*b%t,u=J(x,s,t)*x%t,h=J(u,i,t)*u%t,p=J(h,c,t)*h%t,m=J(p,i,t)*u%t,A=J(m,n,t)*d%t,O=J(A,f,t)*x%t,N=J(O,r,t)*a%t,B=J(N,jt,t);if(!fe.eql(fe.sqr(B),e))throw new Error("Cannot find square root");return B}var fe=ke(kt,void 0,void 0,{sqrt:Qe}),ue=Ye({a:BigInt(0),b:BigInt(7),Fp:fe,n:Vt,Gx:BigInt("55066263022277343669578718895168534326250603453777594175500187360389116729240"),Gy:BigInt("32670510020758816978083085130507043184471273380659243275938904335757337482424"),h:BigInt(1),lowS:!0,endo:{beta:BigInt("0x7ae96a2b657c07106e64479eac3434e99cf0497512f58995c1396c28719501ee"),splitScalar:e=>{let t=Vt,n=BigInt("0x3086d221a7d46bcde86c90e49284eb15"),r=-Xe*BigInt("0xe4437ed6010e88286f547fa90abfe4c3"),o=BigInt("0x114ca50f7a8e2f3f657c1108d9d44cfd8"),s=n,f=BigInt("0x100000000000000000000000000000000"),i=Ge(s*e,t),c=Ge(-r*e,t),a=K(e-i*n-c*o,t),d=K(-i*r-c*s,t),l=a>f,E=d>f;if(l&&(a=t-a),E&&(d=t-d),a>f||d>f)throw new Error("splitScalar: Endomorphism failed, k="+e);return{k1neg:l,k1:a,k2neg:E,k2:d}}}},At),Kt=BigInt(0),Je=e=>typeof e=="bigint"&&Kt<e&&e<kt,Fn=e=>typeof e=="bigint"&&Kt<e&&e<Vt,We={};function Zt(e,...t){let n=We[e];if(n===void 0){let r=At(Uint8Array.from(e,o=>o.charCodeAt(0)));n=ft(r,r),We[e]=n}return At(ft(n,...t))}var le=e=>e.toRawBytes(!0).slice(1),ce=e=>nt(e,32),ie=e=>K(e,kt),Lt=e=>K(e,Vt),de=ue.ProjectivePoint,tr=(e,t,n)=>de.BASE.multiplyAndAddUnsafe(e,t,n);function ae(e){let t=ue.utils.normPrivateKeyToScalar(e),n=de.fromPrivateKey(t);return{scalar:n.hasEvenY()?t:Lt(-t),bytes:le(n)}}function Fe(e){if(!Je(e))throw new Error("bad x: need 0 < x < p");let t=ie(e*e),n=ie(t*e+BigInt(7)),r=Qe(n);r%jt!==Kt&&(r=ie(-r));let o=new de(e,r,Xe);return o.assertValidity(),o}function tn(...e){return Lt(D(Zt("BIP0340/challenge",...e)))}function er(e){return ae(e).bytes}function nr(e,t,n=vt(32)){let r=k("message",e),{bytes:o,scalar:s}=ae(t),f=k("auxRand",n,32),i=ce(s^D(Zt("BIP0340/aux",f))),c=Zt("BIP0340/nonce",i,o,r),a=Lt(D(c));if(a===Kt)throw new Error("sign failed: k is zero");let{bytes:d,scalar:l}=ae(a),E=tn(d,o,r),b=new Uint8Array(64);if(b.set(d,0),b.set(ce(Lt(l+E*s)),32),!en(b,r,o))throw new Error("sign: Invalid signature produced");return b}function en(e,t,n){let r=k("signature",e,64),o=k("message",t),s=k("publicKey",n,32);try{let f=Fe(D(s)),i=D(r.subarray(0,32));if(!Je(i))return!1;let c=D(r.subarray(32,64));if(!Fn(c))return!1;let a=tn(ce(i),le(f),o),d=tr(f,c,Lt(-a));return!(!d||!d.hasEvenY()||d.toAffine().x!==i)}catch{return!1}}var nn={getPublicKey:er,sign:nr,verify:en,utils:{randomPrivateKey:ue.utils.randomPrivateKey,lift_x:Fe,pointToBytes:le,numberToBytesBE:nt,bytesToNumberBE:D,taggedHash:Zt,mod:K}};function zt(e){if(!Number.isSafeInteger(e)||e<0)throw new Error(`positive integer expected, not ${e}`)}function he(e){if(typeof e!="boolean")throw new Error(`boolean expected, not ${e}`)}function ge(e){return e instanceof Uint8Array||e!=null&&typeof e=="object"&&e.constructor.name==="Uint8Array"}function Q(e,...t){if(!ge(e))throw new Error("Uint8Array expected");if(t.length>0&&!t.includes(e.length))throw new Error(`Uint8Array expected of length ${t}, not of length=${e.length}`)}function pe(e,t=!0){if(e.destroyed)throw new Error("Hash instance has been destroyed");if(t&&e.finished)throw new Error("Hash#digest() has already been called")}function rn(e,t){Q(e);let n=t.outputLen;if(e.length<n)throw new Error(`digestInto() expects output buffer of length at least ${n}`)}var at=e=>new Uint32Array(e.buffer,e.byteOffset,Math.floor(e.byteLength/4)),on=e=>new DataView(e.buffer,e.byteOffset,e.byteLength),rr=new Uint8Array(new Uint32Array([287454020]).buffer)[0]===68;if(!rr)throw new Error("Non little-endian hardware is not supported");function or(e){if(typeof e!="string")throw new Error(`string expected, got ${typeof e}`);return new Uint8Array(new TextEncoder().encode(e))}function Pt(e){if(typeof e=="string")e=or(e);else if(ge(e))e=e.slice();else throw new Error(`Uint8Array expected, got ${typeof e}`);return e}function sn(e,t){if(t==null||typeof t!="object")throw new Error("options must be defined");return Object.assign(e,t)}function fn(e,t){if(e.length!==t.length)return!1;let n=0;for(let r=0;r<e.length;r++)n|=e[r]^t[r];return n===0}var xe=(e,t)=>(Object.assign(t,e),t);function ye(e,t,n,r){if(typeof e.setBigUint64=="function")return e.setBigUint64(t,n,r);let o=BigInt(32),s=BigInt(4294967295),f=Number(n>>o&s),i=Number(n&s),c=r?4:0,a=r?0:4;e.setUint32(t+c,f,r),e.setUint32(t+a,i,r)}var Y=(e,t)=>e[t++]&255|(e[t++]&255)<<8,we=class{constructor(t){this.blockLen=16,this.outputLen=16,this.buffer=new Uint8Array(16),this.r=new Uint16Array(10),this.h=new Uint16Array(10),this.pad=new Uint16Array(8),this.pos=0,this.finished=!1,t=Pt(t),Q(t,32);let n=Y(t,0),r=Y(t,2),o=Y(t,4),s=Y(t,6),f=Y(t,8),i=Y(t,10),c=Y(t,12),a=Y(t,14);this.r[0]=n&8191,this.r[1]=(n>>>13|r<<3)&8191,this.r[2]=(r>>>10|o<<6)&7939,this.r[3]=(o>>>7|s<<9)&8191,this.r[4]=(s>>>4|f<<12)&255,this.r[5]=f>>>1&8190,this.r[6]=(f>>>14|i<<2)&8191,this.r[7]=(i>>>11|c<<5)&8065,this.r[8]=(c>>>8|a<<8)&8191,this.r[9]=a>>>5&127;for(let d=0;d<8;d++)this.pad[d]=Y(t,16+2*d)}process(t,n,r=!1){let o=r?0:2048,{h:s,r:f}=this,i=f[0],c=f[1],a=f[2],d=f[3],l=f[4],E=f[5],b=f[6],x=f[7],u=f[8],h=f[9],p=Y(t,n+0),m=Y(t,n+2),A=Y(t,n+4),O=Y(t,n+6),N=Y(t,n+8),B=Y(t,n+10),I=Y(t,n+12),L=Y(t,n+14),$=s[0]+(p&8191),T=s[1]+((p>>>13|m<<3)&8191),_=s[2]+((m>>>10|A<<6)&8191),R=s[3]+((A>>>7|O<<9)&8191),H=s[4]+((O>>>4|N<<12)&8191),j=s[5]+(N>>>1&8191),g=s[6]+((N>>>14|B<<2)&8191),y=s[7]+((B>>>11|I<<5)&8191),S=s[8]+((I>>>8|L<<8)&8191),U=s[9]+(L>>>5|o),w=0,q=w+$*i+T*(5*h)+_*(5*u)+R*(5*x)+H*(5*b);w=q>>>13,q&=8191,q+=j*(5*E)+g*(5*l)+y*(5*d)+S*(5*a)+U*(5*c),w+=q>>>13,q&=8191;let V=w+$*c+T*i+_*(5*h)+R*(5*u)+H*(5*x);w=V>>>13,V&=8191,V+=j*(5*b)+g*(5*E)+y*(5*l)+S*(5*d)+U*(5*a),w+=V>>>13,V&=8191;let C=w+$*a+T*c+_*i+R*(5*h)+H*(5*u);w=C>>>13,C&=8191,C+=j*(5*x)+g*(5*b)+y*(5*E)+S*(5*l)+U*(5*d),w+=C>>>13,C&=8191;let P=w+$*d+T*a+_*c+R*i+H*(5*h);w=P>>>13,P&=8191,P+=j*(5*u)+g*(5*x)+y*(5*b)+S*(5*E)+U*(5*l),w+=P>>>13,P&=8191;let M=w+$*l+T*d+_*a+R*c+H*i;w=M>>>13,M&=8191,M+=j*(5*h)+g*(5*u)+y*(5*x)+S*(5*b)+U*(5*E),w+=M>>>13,M&=8191;let G=w+$*E+T*l+_*d+R*a+H*c;w=G>>>13,G&=8191,G+=j*i+g*(5*h)+y*(5*u)+S*(5*x)+U*(5*b),w+=G>>>13,G&=8191;let F=w+$*b+T*E+_*l+R*d+H*a;w=F>>>13,F&=8191,F+=j*c+g*i+y*(5*h)+S*(5*u)+U*(5*x),w+=F>>>13,F&=8191;let W=w+$*x+T*b+_*E+R*l+H*d;w=W>>>13,W&=8191,W+=j*a+g*c+y*i+S*(5*h)+U*(5*u),w+=W>>>13,W&=8191;let rt=w+$*u+T*x+_*b+R*E+H*l;w=rt>>>13,rt&=8191,rt+=j*d+g*a+y*c+S*i+U*(5*h),w+=rt>>>13,rt&=8191;let X=w+$*h+T*u+_*x+R*b+H*E;w=X>>>13,X&=8191,X+=j*l+g*d+y*a+S*c+U*i,w+=X>>>13,X&=8191,w=(w<<2)+w|0,w=w+q|0,q=w&8191,w=w>>>13,V+=w,s[0]=q,s[1]=V,s[2]=C,s[3]=P,s[4]=M,s[5]=G,s[6]=F,s[7]=W,s[8]=rt,s[9]=X}finalize(){let{h:t,pad:n}=this,r=new Uint16Array(10),o=t[1]>>>13;t[1]&=8191;for(let i=2;i<10;i++)t[i]+=o,o=t[i]>>>13,t[i]&=8191;t[0]+=o*5,o=t[0]>>>13,t[0]&=8191,t[1]+=o,o=t[1]>>>13,t[1]&=8191,t[2]+=o,r[0]=t[0]+5,o=r[0]>>>13,r[0]&=8191;for(let i=1;i<10;i++)r[i]=t[i]+o,o=r[i]>>>13,r[i]&=8191;r[9]-=8192;let s=(o^1)-1;for(let i=0;i<10;i++)r[i]&=s;s=~s;for(let i=0;i<10;i++)t[i]=t[i]&s|r[i];t[0]=(t[0]|t[1]<<13)&65535,t[1]=(t[1]>>>3|t[2]<<10)&65535,t[2]=(t[2]>>>6|t[3]<<7)&65535,t[3]=(t[3]>>>9|t[4]<<4)&65535,t[4]=(t[4]>>>12|t[5]<<1|t[6]<<14)&65535,t[5]=(t[6]>>>2|t[7]<<11)&65535,t[6]=(t[7]>>>5|t[8]<<8)&65535,t[7]=(t[8]>>>8|t[9]<<5)&65535;let f=t[0]+n[0];t[0]=f&65535;for(let i=1;i<8;i++)f=(t[i]+n[i]|0)+(f>>>16)|0,t[i]=f&65535}update(t){pe(this);let{buffer:n,blockLen:r}=this;t=Pt(t);let o=t.length;for(let s=0;s<o;){let f=Math.min(r-this.pos,o-s);if(f===r){for(;r<=o-s;s+=r)this.process(t,s);continue}n.set(t.subarray(s,s+f),this.pos),this.pos+=f,s+=f,this.pos===r&&(this.process(n,0,!1),this.pos=0)}return this}destroy(){this.h.fill(0),this.r.fill(0),this.buffer.fill(0),this.pad.fill(0)}digestInto(t){pe(this),rn(t,this),this.finished=!0;let{buffer:n,h:r}=this,{pos:o}=this;if(o){for(n[o++]=1;o<16;o++)n[o]=0;this.process(n,0,!0)}this.finalize();let s=0;for(let f=0;f<8;f++)t[s++]=r[f]>>>0,t[s++]=r[f]>>>8;return t}digest(){let{buffer:t,outputLen:n}=this;this.digestInto(t);let r=t.slice(0,n);return this.destroy(),r}};function sr(e){let t=(r,o)=>e(o).update(Pt(r)).digest(),n=e(new Uint8Array(32));return t.outputLen=n.outputLen,t.blockLen=n.blockLen,t.create=r=>e(r),t}var cn=sr(e=>new we(e));var un=e=>Uint8Array.from(e.split("").map(t=>t.charCodeAt(0))),ir=un("expand 16-byte k"),fr=un("expand 32-byte k"),cr=at(ir),ln=at(fr),co=ln.slice();function v(e,t){return e<<t|e>>>32-t}function be(e){return e.byteOffset%4===0}var Mt=64,ar=16,dn=2**32-1,an=new Uint32Array;function ur(e,t,n,r,o,s,f,i){let c=o.length,a=new Uint8Array(Mt),d=at(a),l=be(o)&&be(s),E=l?at(o):an,b=l?at(s):an;for(let x=0;x<c;f++){if(e(t,n,r,d,f,i),f>=dn)throw new Error("arx: counter overflow");let u=Math.min(Mt,c-x);if(l&&u===Mt){let h=x/4;if(x%4!==0)throw new Error("arx: invalid block position");for(let p=0,m;p<ar;p++)m=h+p,b[m]=E[m]^d[p];x+=Mt;continue}for(let h=0,p;h<u;h++)p=x+h,s[p]=o[p]^a[h];x+=u}}function me(e,t){let{allowShortKeys:n,extendNonceFn:r,counterLength:o,counterRight:s,rounds:f}=sn({allowShortKeys:!1,counterLength:8,counterRight:!1,rounds:20},t);if(typeof e!="function")throw new Error("core must be a function");return zt(o),zt(f),he(s),he(n),(i,c,a,d,l=0)=>{Q(i),Q(c),Q(a);let E=a.length;if(d||(d=new Uint8Array(E)),Q(d),zt(l),l<0||l>=dn)throw new Error("arx: counter overflow");if(d.length<E)throw new Error(`arx: output (${d.length}) is shorter than data (${E})`);let b=[],x=i.length,u,h;if(x===32)u=i.slice(),b.push(u),h=ln;else if(x===16&&n)u=new Uint8Array(32),u.set(i),u.set(i,16),h=cr,b.push(u);else throw new Error(`arx: invalid 32-byte key, got length=${x}`);be(c)||(c=c.slice(),b.push(c));let p=at(u);if(r){if(c.length!==24)throw new Error("arx: extended nonce must be 24 bytes");r(h,p,at(c.subarray(0,16)),p),c=c.subarray(16)}let m=16-o;if(m!==c.length)throw new Error(`arx: nonce must be ${m} or 16 bytes`);if(m!==12){let O=new Uint8Array(12);O.set(c,s?0:12-c.length),c=O,b.push(c)}let A=at(c);for(ur(e,h,p,A,a,d,l,f);b.length>0;)b.pop().fill(0);return d}}function pn(e,t,n,r,o,s=20){let f=e[0],i=e[1],c=e[2],a=e[3],d=t[0],l=t[1],E=t[2],b=t[3],x=t[4],u=t[5],h=t[6],p=t[7],m=o,A=n[0],O=n[1],N=n[2],B=f,I=i,L=c,$=a,T=d,_=l,R=E,H=b,j=x,g=u,y=h,S=p,U=m,w=A,q=O,V=N;for(let P=0;P<s;P+=2)B=B+T|0,U=v(U^B,16),j=j+U|0,T=v(T^j,12),B=B+T|0,U=v(U^B,8),j=j+U|0,T=v(T^j,7),I=I+_|0,w=v(w^I,16),g=g+w|0,_=v(_^g,12),I=I+_|0,w=v(w^I,8),g=g+w|0,_=v(_^g,7),L=L+R|0,q=v(q^L,16),y=y+q|0,R=v(R^y,12),L=L+R|0,q=v(q^L,8),y=y+q|0,R=v(R^y,7),$=$+H|0,V=v(V^$,16),S=S+V|0,H=v(H^S,12),$=$+H|0,V=v(V^$,8),S=S+V|0,H=v(H^S,7),B=B+_|0,V=v(V^B,16),y=y+V|0,_=v(_^y,12),B=B+_|0,V=v(V^B,8),y=y+V|0,_=v(_^y,7),I=I+R|0,U=v(U^I,16),S=S+U|0,R=v(R^S,12),I=I+R|0,U=v(U^I,8),S=S+U|0,R=v(R^S,7),L=L+H|0,w=v(w^L,16),j=j+w|0,H=v(H^j,12),L=L+H|0,w=v(w^L,8),j=j+w|0,H=v(H^j,7),$=$+T|0,q=v(q^$,16),g=g+q|0,T=v(T^g,12),$=$+T|0,q=v(q^$,8),g=g+q|0,T=v(T^g,7);let C=0;r[C++]=f+B|0,r[C++]=i+I|0,r[C++]=c+L|0,r[C++]=a+$|0,r[C++]=d+T|0,r[C++]=l+_|0,r[C++]=E+R|0,r[C++]=b+H|0,r[C++]=x+j|0,r[C++]=u+g|0,r[C++]=h+y|0,r[C++]=p+S|0,r[C++]=m+U|0,r[C++]=A+w|0,r[C++]=O+q|0,r[C++]=N+V|0}function lr(e,t,n,r){let o=e[0],s=e[1],f=e[2],i=e[3],c=t[0],a=t[1],d=t[2],l=t[3],E=t[4],b=t[5],x=t[6],u=t[7],h=n[0],p=n[1],m=n[2],A=n[3];for(let N=0;N<20;N+=2)o=o+c|0,h=v(h^o,16),E=E+h|0,c=v(c^E,12),o=o+c|0,h=v(h^o,8),E=E+h|0,c=v(c^E,7),s=s+a|0,p=v(p^s,16),b=b+p|0,a=v(a^b,12),s=s+a|0,p=v(p^s,8),b=b+p|0,a=v(a^b,7),f=f+d|0,m=v(m^f,16),x=x+m|0,d=v(d^x,12),f=f+d|0,m=v(m^f,8),x=x+m|0,d=v(d^x,7),i=i+l|0,A=v(A^i,16),u=u+A|0,l=v(l^u,12),i=i+l|0,A=v(A^i,8),u=u+A|0,l=v(l^u,7),o=o+a|0,A=v(A^o,16),x=x+A|0,a=v(a^x,12),o=o+a|0,A=v(A^o,8),x=x+A|0,a=v(a^x,7),s=s+d|0,h=v(h^s,16),u=u+h|0,d=v(d^u,12),s=s+d|0,h=v(h^s,8),u=u+h|0,d=v(d^u,7),f=f+l|0,p=v(p^f,16),E=E+p|0,l=v(l^E,12),f=f+l|0,p=v(p^f,8),E=E+p|0,l=v(l^E,7),i=i+c|0,m=v(m^i,16),b=b+m|0,c=v(c^b,12),i=i+c|0,m=v(m^i,8),b=b+m|0,c=v(c^b,7);let O=0;r[O++]=o,r[O++]=s,r[O++]=f,r[O++]=i,r[O++]=h,r[O++]=p,r[O++]=m,r[O++]=A}var dr=me(pn,{counterRight:!1,counterLength:4,allowShortKeys:!1}),hr=me(pn,{counterRight:!1,counterLength:8,extendNonceFn:lr,allowShortKeys:!1});var gr=new Uint8Array(16),hn=(e,t)=>{e.update(t);let n=t.length%16;n&&e.update(gr.subarray(n))},pr=new Uint8Array(32);function gn(e,t,n,r,o){let s=e(t,n,pr),f=cn.create(s);o&&hn(f,o),hn(f,r);let i=new Uint8Array(16),c=on(i);ye(c,0,BigInt(o?o.length:0),!0),ye(c,8,BigInt(r.length),!0),f.update(i);let a=f.digest();return s.fill(0),a}var xn=e=>(t,n,r)=>(Q(t,32),Q(n),{encrypt:(s,f)=>{let i=s.length,c=i+16;f?Q(f,c):f=new Uint8Array(c),e(t,n,s,f,1);let a=gn(e,t,n,f.subarray(0,-16),r);return f.set(a,i),f},decrypt:(s,f)=>{let i=s.length,c=i-16;if(i<16)throw new Error("encrypted data must be at least 16 bytes");f?Q(f,c):f=new Uint8Array(c);let a=s.subarray(0,-16),d=s.subarray(-16),l=gn(e,t,n,a,r);if(!fn(d,l))throw new Error("invalid tag");return e(t,n,a,f,1),f}}),po=xe({blockSize:64,nonceLength:12,tagLength:16},xn(dr)),yn=xe({blockSize:64,nonceLength:24,tagLength:16},xn(hr));return Bn(xr);})();
+/*! Bundled license information:
+
+@noble/hashes/esm/utils.js:
+  (*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
+
+@noble/curves/esm/abstract/utils.js:
+  (*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
+
+@noble/curves/esm/abstract/modular.js:
+  (*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
+
+@noble/curves/esm/abstract/curve.js:
+  (*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
+
+@noble/curves/esm/abstract/weierstrass.js:
+  (*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
+
+@noble/curves/esm/_shortw_utils.js:
+  (*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
+
+@noble/curves/esm/secp256k1.js:
+  (*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
+
+@noble/ciphers/esm/utils.js:
+  (*! noble-ciphers - MIT License (c) 2023 Paul Miller (paulmillr.com) *)
+*/
+
+</script>
+<script>
+"use strict";
+const PROGRAM='<!DOCTYPE html>\n'+document.documentElement.outerHTML;   // this whole file, exactly as it arrived, so anyone can pass it on
+/* ═══════════════════════════════════════════════════════════════════════════
+   UNRIGGED: a program that follows the Unrigged Charter
+   ───────────────────────────────────────────────────────────────────────────
+   How it works, in plain words:
+
+   • Each person's phone makes its own private key when they join a group. The
+     key never leaves the phone. Everything they do (vouch, propose, vote) is
+     signed with it, so nobody, not even the person who started the group, can
+     act as someone else or change what someone else did.
+
+   • Entries are scrambled with the group's key, so only people holding the
+     invite can read them, then sent to several free public "relays": simple
+     message boards for signed entries, run by many different people. No relay
+     owns the group. If one disappears or plays games, the others carry on, and
+     anyone can run their own.
+
+   • Every phone keeps its own full copy and works out everything (who is a
+     member, what passed, who holds which power) by replaying the entries in
+     time order through the same rules. Same entries in, same answers out. That
+     is the recount.
+
+   • The rules (Articles 1 to 10) live in replay(), below, in plain code. An
+     entry that breaks a rule has no effect on anyone's copy.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const KIND=7331;                // the kind of Nostr entry this program uses
+const DEFAULT_RELAYS=['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://relay.snort.social'];
+const DAY=864e5, BOOTSTRAP_DAYS=14, EMERGENCY_DAYS=30;
+const encU=new TextEncoder(), decU=new TextDecoder();
+const hex=b=>NC.bytesToHex(b), unhex=h=>NC.hexToBytes(h);
+const H=s=>hex(NC.sha256(encU.encode(s)));
+const rand=n=>hex(NC.randomBytes(n));
+function b64e(bytes){let s='';for(let i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);return btoa(s);}
+function b64d(str){const s=atob(str);const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b;}
+const b64u=str=>btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=str=>decodeURIComponent(escape(atob(str.replace(/-/g,'+').replace(/_/g,'/'))));
+const gtag=gid=>H('unrigged:'+gid).slice(0,32);
+const pubOf=sk=>hex(NC.schnorr.getPublicKey(unhex(sk)));
+
+/* ── Small helpers ── */
+const esc=s=>String(s==null?'':s).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'})[c]);
+const fmtDate=t=>new Date(t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+const fmtDT=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const pct=(a,b)=>b?Math.round(a*100/b):0;
+function seededRandom(h){let a=parseInt(h.slice(0,8),16)>>>0,b=parseInt(h.slice(8,16),16)>>>0,c=parseInt(h.slice(16,24),16)>>>0,d=parseInt(h.slice(24,32),16)>>>0;
+  return function(){a>>>=0;b>>>=0;c>>>=0;d>>>=0;let t=(a+b)|0;a=b^(b>>>9);b=(c+(c<<3))|0;c=(c<<21)|(c>>>11);d=(d+1)|0;t=(t+d)|0;c=(c+t)|0;return (t>>>0)/4294967296;};}
+function drawByLot(pool,size,seedHex){const r=seededRandom(seedHex);const p=pool.slice().sort();for(let i=p.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]];}return p.slice(0,size);}
+
+/* ── The rules a group sets, and the floor no setting can go below (Articles 1, 7, 8) ── */
+const SETTINGS=[
+  {k:'vouchesNeeded',   label:'Vouches a new member needs',              min:2,  max:7,   def:2,  unit:'members, from different households'},
+  {k:'vouchLimit',      label:'Most people one member can vouch for',     min:1,  max:12,  def:4,  unit:'a year'},
+  {k:'waitDays',        label:'Wait before a new member can vote',        min:0,  max:90,  def:7,  unit:'days'},
+  {k:'commentDays',     label:'Time to read and discuss before a vote',   min:2,  max:60,  def:7,  unit:'days'},
+  {k:'voteDays',        label:'Time voting stays open',                   min:1,  max:30,  def:5,  unit:'days'},
+  {k:'quorumPct',       label:'Members who must take part for a vote to count', min:10, max:100, def:30, unit:'% of voting members'},
+  {k:'passPct',         label:'Yes votes needed to pass',                 min:50, max:90,  def:50, unit:'% of yes + no, more than'},
+  {k:'rulePassPct',     label:'Yes votes needed to change these rules',   min:60, max:95,  def:67, unit:'% of yes + no, at least'},
+  {k:'ruleCommentDays', label:'Discussion time before a rule change vote', min:14, max:90, def:21, unit:'days'},
+  {k:'panelSize',       label:'Members on a dispute panel',               min:3,  max:11,  def:3,  unit:'drawn by lot (odd number)'},
+  {k:'termDays',        label:'Longest term for a steward',               min:7,  max:365, def:180,unit:'days'},
+];
+const DEFAULTS=Object.fromEntries(SETTINGS.map(s=>[s.k,s.def]));
+function cleanSettings(s){const out={};for(const d of SETTINGS){let v=Math.round(Number(s&&s[d.k]));if(!isFinite(v))v=d.def;v=Math.max(d.min,Math.min(d.max,v));if(d.k==='panelSize'&&v%2===0)v+=1;out[d.k]=v;}return out;}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   STORAGE: this phone only. L.groups holds every group this phone belongs to.
+   A group: {id, name, key, relays, genesisId, sk, pk, events:{id:signed entry}, seen:{id:time first seen},
+             outbox:[ids], practice, keys (practice only), clockDays (practice only), me (practice only)}
+   ═══════════════════════════════════════════════════════════════════════════ */
+const KEY='unrigged-v2';
+let L={groups:{},active:null};
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(L));}catch(e){toast('This phone is out of storage space for the group. Save a copy under "The record".',true);} }
+function load(){ try{const v=JSON.parse(localStorage.getItem(KEY)||'null'); if(v&&v.groups)L=v;}catch(e){} }
+const G=()=>L.active&&L.groups[L.active];
+function now(){ const g=G(); return Date.now()+(g&&g.practice?(g.clockDays||0)*DAY:0); }
+const myPk=()=>{const g=G();return g.practice?g.me:g.pk;};
+const mySk=()=>{const g=G();return g.practice?g.keys[g.me]:g.sk;};
+
+/* ── Sign and seal an entry; open and check one ── */
+function encrypt(keyHex,obj){const n=NC.randomBytes(24);const ct=NC.xchacha20poly1305(unhex(keyHex),n).encrypt(encU.encode(JSON.stringify(obj)));const out=new Uint8Array(24+ct.length);out.set(n);out.set(ct,24);return b64e(out);}
+function decrypt(keyHex,str){const b=b64d(str);return JSON.parse(decU.decode(NC.xchacha20poly1305(unhex(keyHex),b.slice(0,24)).decrypt(b.slice(24))));}
+function seal(g,sk,inner){
+  const content=encrypt(g.key,inner), created_at=Math.floor(inner.t/1000), tags=[['g',gtag(g.id)]], pubkey=pubOf(sk);
+  const id=H(JSON.stringify([0,pubkey,created_at,KIND,tags,content]));
+  return {id,pubkey,created_at,kind:KIND,tags,content,sig:hex(NC.schnorr.sign(id,unhex(sk)))};
+}
+const openCache={};
+function openEntry(g,ev){
+  if(openCache[ev.id])return openCache[ev.id];
+  const r=(()=>{
+    if(!ev||ev.kind!==KIND||!Array.isArray(ev.tags)||!ev.tags.some(t=>t[0]==='g'&&t[1]===gtag(g.id)))return {bad:'not an entry for this group'};
+    const id=H(JSON.stringify([0,ev.pubkey,ev.created_at,ev.kind,ev.tags,ev.content]));
+    if(id!==ev.id)return {bad:'its fingerprint does not match its contents: it was changed'};
+    try{ if(!NC.schnorr.verify(ev.sig,ev.id,ev.pubkey))return {bad:'its signature does not match: someone forged it'}; }catch(e){return {bad:'its signature is broken'};}
+    let inner; try{inner=decrypt(g.key,ev.content);}catch(e){return {bad:'it cannot be unlocked with this group\'s key'};}
+    if(inner.g!==g.id)return {bad:'it belongs to a different group'};
+    if(typeof inner.t!=='number'||Math.abs(inner.t-ev.created_at*1000)>10*60*1000)return {bad:'its two time stamps disagree'};
+    return {id:ev.id,by:ev.pubkey,t:inner.t,type:inner.type,data:inner.data||{},prev:Array.isArray(inner.prev)?inner.prev.slice(0,5):[]};
+  })();
+  if(!r.bad)openCache[ev.id]=r;
+  return r;
+}
+function entries(g){ // every good entry, in time order (ties broken by fingerprint, so every phone agrees)
+  return Object.values(g.events).map(e=>openEntry(g,e)).filter(x=>!x.bad).sort((a,b)=>a.t-b.t||(a.id<b.id?-1:1));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE REPLAY: works out everything from the entries, at a moment in time.
+   ═══════════════════════════════════════════════════════════════════════════ */
+function replay(list,at,genesisId){
+  const S={name:'',settings:{...DEFAULTS},members:{},order:[],proposals:{},pOrder:[],comments:{},challenges:{},cOrder:[],
+    powers:[],requests:{},emergencies:{},eOrder:[],happenings:[],problems:[],genesis:null,seats:[],creator:null};
+  const M=id=>S.members[id];
+  const active=(id,t)=>{const m=M(id);return !!(m&&m.admittedAt!=null&&m.admittedAt<=t&&!m.left&&!m.removed);};
+  const canVote=(id,t)=>active(id,t)&&(M(id).founder||M(id).admittedAt+S.settings.waitDays*DAY<=t);
+  const isSteward=(id,t)=>active(id,t)&&S.powers.some(p=>p.member===id&&!p.recalled&&p.from<=t&&t<p.until);
+  S.active=active;S.canVote=canVote;S.isSteward=isSteward;
+  const happen=(t,text)=>S.happenings.push({t,text});
+  const nameOf=id=>{const m=M(id);if(!m)return'someone outside the group';return m.left?'a former member':m.name;};
+  S.nameOf=nameOf;
+  const bootstrapOpen=t=>S.genesis&&t<S.genesis.t+BOOTSTRAP_DAYS*DAY;
+  S.bootstrapOpen=bootstrapOpen;
+
+  function tryAdmit(m,t){
+    if(m.admittedAt!=null||m.removed)return;
+    const hh=new Set(m.vouches.map(v=>M(v.by).household.toLowerCase()));hh.delete(m.household.toLowerCase());
+    if(hh.size>=S.settings.vouchesNeeded){m.admittedAt=t;happen(t,m.name+' became a member, vouched for by '+m.vouches.map(v=>nameOf(v.by)).join(', ')+'.');}
+  }
+  function resolve(p){
+    const st=S.settings, eligible=S.order.filter(id=>canVote(id,p.voteOpens));
+    const counted=Object.entries(p.votes).filter(([id])=>eligible.includes(id)&&!M(id).removed);
+    const yes=counted.filter(([,v])=>v==='yes').length,no=counted.filter(([,v])=>v==='no').length,abst=counted.filter(([,v])=>v==='abstain').length;
+    const turnout=yes+no+abst, need=p.kind==='rules'?st.rulePassPct:st.passPct;
+    const quorumMet=eligible.length>0&&turnout*100>=st.quorumPct*eligible.length;
+    const share=yes+no?yes*100/(yes+no):0;
+    const passed=quorumMet&&(p.kind==='rules'?share>=need:share>need);
+    p.result={yes,no,abstain:abst,turnout,eligible:eligible.length,quorumMet,passed,need};
+    p.status=passed?'passed':(quorumMet?'failed':'no-quorum');
+    happen(p.voteEnds,'"'+p.title+'" '+(passed?'passed':quorumMet?'did not pass':'did not count: too few members took part')+' ('+yes+' yes, '+no+' no, '+abst+' abstain, of '+eligible.length+' who could vote).');
+    if(!passed)return;
+    if(p.kind==='rules'){p.prevSettings=S.settings;S.settings=cleanSettings({...S.settings,...p.payload.settings});happen(p.voteEnds,'The group\'s rules changed.');}
+    if(p.kind==='grant'&&active(p.payload.member,p.voteEnds)){const days=Math.min(Number(p.payload.days)||1,S.settings.termDays);
+      S.powers.push({member:p.payload.member,from:p.voteEnds,until:p.voteEnds+days*DAY,proposal:p.id,recalled:false});
+      happen(p.voteEnds,nameOf(p.payload.member)+' became a steward until '+fmtDate(p.voteEnds+days*DAY)+'.');}
+    if(p.kind==='recall'){S.powers.forEach(w=>{if(w.member===p.payload.member&&!w.recalled&&w.until>p.voteEnds){w.recalled=true;w.until=p.voteEnds;}});happen(p.voteEnds,nameOf(p.payload.member)+' is no longer a steward.');}
+    if(p.kind==='admit'){const m=M(p.payload.member);if(m&&m.admittedAt==null&&!m.removed){m.admittedAt=p.voteEnds;m.byVote=true;happen(p.voteEnds,m.name+' became a member by the group\'s vote.');}}
+  }
+  function resolveDue(t){
+    Object.values(S.proposals).filter(p=>p.status==='open'&&p.voteEnds<=t).sort((a,b)=>a.voteEnds-b.voteEnds||(a.id<b.id?-1:1)).forEach(resolve);
+    Object.values(S.requests).filter(r=>r.status==='waiting'&&r.t+7*DAY<=t).forEach(r=>{r.status='expired';});
+  }
+  const panelPool=(exclude,t)=>S.order.filter(id=>canVote(id,t)&&!exclude.includes(id));
+  function applyRuling(c,t){
+    const up=c.decision==='uphold';
+    if(c.reversed){
+      if(c.targetType==='member'){const m=M(c.target);m.removed=false;m.vouches.forEach(v=>{const b=M(v.by);if(b)b.noVouch=false;});}
+      if(c.targetType==='proposal'){S.proposals[c.target].annulled=false;}
+      if(c.targetType==='comment'){S.comments[c.target].hidden=true;}
+    }
+    if(!up)return;
+    if(c.targetType==='member'){const m=M(c.target);m.removed=true;m.vouches.forEach(v=>{const b=M(v.by);if(b)b.noVouch=true;});
+      happen(t,'A panel found '+m.name+' was not a real member. They were removed, and the members who vouched for them can no longer vouch.');}
+    if(c.targetType==='proposal'){const p=S.proposals[c.target];p.annulled=true;
+      if(p.kind==='rules'&&p.prevSettings)S.settings=p.prevSettings;
+      if(p.kind==='grant')S.powers.forEach(w=>{if(w.proposal===p.id&&w.until>t){w.recalled=true;w.until=t;}});
+      if(p.kind==='admit'){const m=M(p.payload.member);if(m)m.removed=true;}
+      happen(t,'A panel overturned "'+p.title+'". It no longer has any effect.');}
+    if(c.targetType==='comment'){S.comments[c.target].hidden=false;happen(t,'A panel found a comment should not have been hidden. It is visible again.');}
+  }
+
+  for(const e of list){
+    const t=e.t, d=e.data||{};
+    if(t>at)break;
+    if(!S.genesis&&e.id!==genesisId)continue;            // nothing counts before the group's founding entry
+    resolveDue(t);
+    const bad=msg=>S.problems.push({id:e.id,msg});
+    const str=(v,n)=>typeof v==='string'&&v.trim().length>0&&v.length<=n;
+    switch(e.type){
+      case 'genesis':{
+        if(S.genesis){bad('A group is founded only once.');break;}
+        if(!str(d.name,80)||!Array.isArray(d.seats)||d.seats.length<3||d.seats.length>12){bad('A group needs a name and at least 3 founding seats.');break;}
+        S.genesis=e;S.name=d.name;S.settings=cleanSettings(d.settings);S.seats=d.seats.map(s=>({name:String(s.name).slice(0,60),household:String(s.household).slice(0,40),claimedBy:null}));
+        S.creator=e.by;S.seats[0].claimedBy=e.by;
+        S.members[e.by]={id:e.by,name:S.seats[0].name,household:S.seats[0].household,requestedAt:t,vouches:[],admittedAt:t,founder:true,left:false,removed:false,noVouch:false,vouchedFor:[],seat:0};
+        S.order.push(e.by);
+        happen(t,'The group "'+d.name+'" was started by '+S.seats[0].name+', with '+(d.seats.length-1)+' more founding seats to fill.');break;}
+      case 'request_join':{
+        if(M(e.by)){bad('Already in the group.');break;}
+        if(!str(d.name,60)||!str(d.household,40)){bad('A name and a household are needed.');break;}
+        const seat=Number.isInteger(d.seat)?d.seat:null;
+        if(seat!==null&&(!bootstrapOpen(t)||!S.seats[seat]||S.seats[seat].claimedBy)){bad('That founding seat is not open.');break;}
+        S.members[e.by]={id:e.by,name:d.name.trim(),household:d.household.trim(),requestedAt:t,vouches:[],admittedAt:null,founder:false,left:false,removed:false,noVouch:false,vouchedFor:[],seat};
+        S.order.push(e.by);happen(t,d.name.trim()+' asked to join'+(seat!==null?', as one of the founders':'')+'.');break;}
+      case 'seat_confirm':{
+        const m=M(d.member);
+        if(e.by!==S.creator){bad('Only the person who started the group confirms founders, and only in the first '+BOOTSTRAP_DAYS+' days.');break;}
+        if(!bootstrapOpen(t)){bad('The founding period is over. New members join by vouching.');break;}
+        if(!m||m.admittedAt!=null||m.removed||m.seat===null||m.seat===undefined||S.seats[m.seat].claimedBy){bad('Nothing to confirm.');break;}
+        S.seats[m.seat].claimedBy=m.id;m.admittedAt=t;m.founder=true;
+        happen(t,m.name+' was confirmed as a founding member.');break;}
+      case 'vouch':{
+        const m=M(d.member),me=M(e.by),yearAgo=t-365*DAY;
+        if(!m||!active(e.by,t)){bad('Only a member can vouch.');break;}
+        if(me.noVouch){bad('This member lost the right to vouch.');break;}
+        if(m.admittedAt!=null||m.removed){bad('Already decided.');break;}
+        if(m.vouches.some(v=>v.by===e.by)){bad('Already vouched.');break;}
+        if(me.household.toLowerCase()===m.household.toLowerCase()){bad('No one can vouch for someone in their own household.');break;}
+        if(m.vouches.some(v=>M(v.by).household.toLowerCase()===me.household.toLowerCase())){bad('Someone from this household already vouched.');break;}
+        if(me.vouchedFor.filter(x=>x.t>yearAgo).length>=S.settings.vouchLimit){bad('Vouch limit for the year reached.');break;}
+        m.vouches.push({by:e.by,t});me.vouchedFor.push({member:m.id,t});
+        happen(t,nameOf(e.by)+' vouched for '+m.name+'.');tryAdmit(m,t);break;}
+      case 'leave':{
+        const m=M(e.by);if(!m||m.left){bad('Not in the group.');break;}
+        m.left=true;m.leftAt=t;S.powers.forEach(w=>{if(w.member===m.id&&w.until>t){w.recalled=true;w.until=t;}});
+        happen(t,'A member left the group. Their past votes still count; their name no longer shows.');break;}
+      case 'propose':{
+        if(!active(e.by,t)){bad('Only a member can propose.');break;}
+        if(!['ordinary','rules','grant','recall','admit'].includes(d.kind)){bad('Unknown kind of proposal.');break;}
+        if(!str(d.title,120)){bad('A proposal needs a title.');break;}
+        const pl=d.payload||{};
+        if(d.kind==='grant'&&!active(pl.member,t)){bad('A steward must be a current member.');break;}
+        if(d.kind==='admit'){const m=M(pl.member);if(!m||m.admittedAt!=null||m.removed){bad('That person is not waiting to join.');break;}}
+        const cd=(d.kind==='rules'?S.settings.ruleCommentDays:S.settings.commentDays)*DAY;
+        const p={id:e.id,title:d.title.trim(),text:String(d.text||'').slice(0,4000),kind:d.kind,payload:pl,by:e.by,t,voteOpens:t+cd,voteEnds:t+cd+S.settings.voteDays*DAY,votes:{},voteTimes:{},status:'open',comments:[],annulled:false};
+        S.proposals[p.id]=p;S.pOrder.push(p.id);happen(t,nameOf(e.by)+' proposed "'+p.title+'".');break;}
+      case 'comment':{
+        const p=S.proposals[d.proposal];
+        if(!p||!active(e.by,t)){bad('Only a member can comment.');break;}
+        if(!str(d.text,2000)){bad('Empty comment.');break;}
+        S.comments[e.id]={id:e.id,proposal:p.id,by:e.by,t,text:d.text,hidden:false};p.comments.push(e.id);break;}
+      case 'vote':{
+        const p=S.proposals[d.proposal];
+        if(!p||p.status!=='open'){bad('Voting is closed.');break;}
+        if(t<p.voteOpens){bad('Voting has not opened yet: the group is still discussing.');break;}
+        if(!canVote(e.by,p.voteOpens)){bad('This member could not vote on this one.');break;}
+        if(!['yes','no','abstain'].includes(d.choice)){bad('Unknown vote.');break;}
+        p.votes[e.by]=d.choice;p.voteTimes[e.by]=e.id;break;}
+      case 'challenge':{
+        if(!active(e.by,t)){bad('Only a member can challenge.');break;}
+        if(!str(d.reason,2000)){bad('Say what is wrong.');break;}
+        let involved=[e.by];
+        if(d.targetType==='member'){const m=M(d.target);if(!m||m.removed||m.admittedAt==null){bad('Not a member.');break;}involved.push(m.id,...m.vouches.map(v=>v.by));}
+        else if(d.targetType==='proposal'){const p=S.proposals[d.target];if(!p||p.annulled){bad('Nothing to challenge.');break;}involved.push(p.by);}
+        else if(d.targetType==='comment'){const cm=S.comments[d.target];if(!cm||!cm.hidden){bad('Only a hidden comment can be challenged.');break;}involved.push(cm.by,...(cm.hiddenBy||[]));}
+        else {bad('Unknown challenge.');break;}
+        involved=[...new Set(involved)];
+        if(Object.values(S.challenges).some(c=>c.target===d.target&&c.status!=='decided')){bad('This is already being heard.');break;}
+        const pool=panelPool(involved,t), panel=pool.length>=3?drawByLot(pool,S.settings.panelSize,e.id):[];
+        S.challenges[e.id]={id:e.id,by:e.by,t,targetType:d.targetType,target:d.target,reason:d.reason,involved,round:1,panel,pool:pool.length,seed:e.id,size:S.settings.panelSize,exclude:involved,
+          rulings:{},status:panel.length?'hearing':'stuck',decision:null,history:[]};
+        S.cOrder.push(e.id);happen(t,nameOf(e.by)+' raised a challenge. '+(panel.length?panel.length+' members were drawn by lot to hear it.':'There are not yet 3 uninvolved members to hear it.'));break;}
+      case 'ruling':{
+        const c=S.challenges[d.challenge];
+        if(!c||c.status!=='hearing'){bad('Not being heard.');break;}
+        if(!c.panel.includes(e.by)){bad('Only members of the panel can rule.');break;}
+        if(c.rulings[e.by]){bad('Already ruled.');break;}
+        if(!['uphold','reject'].includes(d.decision)){bad('Unknown ruling.');break;}
+        c.rulings[e.by]={decision:d.decision,reason:String(d.reason||'').slice(0,1500),t};
+        const ups=Object.values(c.rulings).filter(r=>r.decision==='uphold').length,rej=Object.values(c.rulings).filter(r=>r.decision==='reject').length,maj=Math.floor(c.panel.length/2)+1;
+        if(ups>=maj||rej>=maj){
+          const prev=c.decision;c.decision=ups>=maj?'uphold':'reject';c.status='decided';c.decidedAt=t;
+          c.reversed=(c.round===2&&prev==='uphold'&&c.decision==='reject');
+          happen(t,'The panel '+(c.decision==='uphold'?'agreed with':'turned down')+' the challenge'+(c.round===2?' on appeal':'')+'.');
+          if(c.round===1||c.decision!==prev)applyRuling(c,t);
+        }
+        break;}
+      case 'appeal':{
+        const c=S.challenges[d.challenge];
+        if(!c||c.status!=='decided'||c.round!==1){bad('Only a first decision can be appealed, once.');break;}
+        if(!active(e.by,t)){bad('Only a member can appeal.');break;}
+        c.history.push({panel:c.panel,rulings:c.rulings,decision:c.decision});
+        c.round=2;c.exclude=[...new Set([...c.involved,...c.panel,e.by])];c.size=S.settings.panelSize+2;
+        const pool=panelPool(c.exclude,t);c.panel=pool.length>=3?drawByLot(pool,c.size,e.id):[];c.seed=e.id;c.pool=pool.length;c.rulings={};c.status=c.panel.length?'hearing':'stuck';
+        happen(t,nameOf(e.by)+' appealed. '+(c.panel.length?'A larger panel of '+c.panel.length+' was drawn by lot.':'Not enough uninvolved members to draw a panel yet; the first decision stands until one can be drawn.'));break;}
+      case 'redraw':{
+        const c=S.challenges[d.challenge];
+        if(!c||c.status!=='stuck'){bad('Nothing is waiting for a panel.');break;}
+        if(!active(e.by,t)){bad('Only a member can do this.');break;}
+        const pool=panelPool(c.exclude,t);
+        if(pool.length<3){bad('There are still fewer than 3 members who were not involved.');break;}
+        c.panel=drawByLot(pool,c.size,e.id);c.seed=e.id;c.pool=pool.length;c.status='hearing';
+        happen(t,'A panel of '+c.panel.length+' was drawn by lot for a waiting challenge.');break;}
+      case 'act_request':{
+        if(!isSteward(e.by,t)){bad('Only a steward can do this.');break;}
+        const cm=S.comments[d.target];if(!cm||cm.hidden){bad('Nothing to hide.');break;}
+        if(!str(d.reason,200)){bad('Give a reason.');break;}
+        S.requests[e.id]={id:e.id,by:e.by,t,target:d.target,reason:d.reason,status:'waiting'};
+        happen(t,nameOf(e.by)+' asked to hide a comment. A second steward must agree.');break;}
+      case 'act_confirm':{
+        const r=S.requests[d.request];
+        if(!r||r.status!=='waiting'){bad('Nothing waiting.');break;}
+        if(!isSteward(e.by,t)){bad('Only a steward can do this.');break;}
+        if(r.by===e.by){bad('A second, different steward must agree.');break;}
+        r.status='done';const cm=S.comments[r.target];cm.hidden=true;cm.hiddenBy=[r.by,e.by];cm.hiddenReason=r.reason;
+        happen(t,'A comment was hidden by '+nameOf(r.by)+' and '+nameOf(e.by)+'. It stays in the record.');break;}
+      case 'emergency':{
+        if(!isSteward(e.by,t)){bad('Only a steward can declare an emergency.');break;}
+        if(!str(d.text,1000)){bad('Say what must happen.');break;}
+        S.emergencies[e.id]={id:e.id,by:e.by,t,text:d.text,status:'waiting'};S.eOrder.push(e.id);
+        happen(t,nameOf(e.by)+' asked to declare an emergency. A second steward must agree.');break;}
+      case 'emergency_confirm':{
+        const em=S.emergencies[d.emergency];
+        if(!em||em.status!=='waiting'){bad('Nothing waiting.');break;}
+        if(!isSteward(e.by,t)||em.by===e.by){bad('A second, different steward must agree.');break;}
+        em.status='in effect';em.confirmedBy=e.by;em.from=t;em.until=t+EMERGENCY_DAYS*DAY;
+        happen(t,'An emergency decision took effect. It ends on its own on '+fmtDate(em.until)+' unless the group confirms it by vote.');break;}
+      default: bad('Unknown kind of entry.');
+    }
+  }
+  resolveDue(at);
+  Object.values(S.emergencies).forEach(em=>{if(em.status==='in effect'&&em.until<=at)em.status='ended';});
+  S.happenings.sort((a,b)=>a.t-b.t);
+  return S;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RELAYS: free public message boards for signed entries. Every entry goes to
+   all of them; every phone reads from all of them.
+   ═══════════════════════════════════════════════════════════════════════════ */
+const NET={sockets:{},status:{},gid:null,timers:{},tries:{},started:{},page:{}};
+function connect(){
+  const g=G();
+  if(NET.gid&&NET.gid!==(g&&g.id))disconnect();
+  if(!g||g.practice)return;
+  NET.gid=g.id;
+  g.relays.forEach(url=>{ if(!NET.started[url]){ NET.started[url]=true; openSocket(url); } });
+}
+function disconnect(){ Object.values(NET.sockets).forEach(ws=>{try{ws.onclose=null;ws.close();}catch(e){}}); Object.values(NET.timers).forEach(clearTimeout);
+  NET.sockets={};NET.status={};NET.timers={};NET.tries={};NET.started={};NET.gid=null; }
+function openSocket(url){
+  const g=G(); if(!g)return;
+  NET.status[url]='connecting';
+  let ws; try{ ws=new WebSocket(url); }catch(e){ NET.status[url]='failed'; scheduleRetry(url); return; }
+  NET.sockets[url]=ws;
+  ws.onopen=()=>{ NET.status[url]='connected'; NET.tries[url]=0;
+    NET.page[url]={n:0,count:0,oldest:Infinity};
+    ws.send(JSON.stringify(['REQ','u0',{kinds:[KIND],'#g':[gtag(g.id)]}]));
+    flushOutbox(url); soon(); };
+  ws.onmessage=m=>{ let msg; try{msg=JSON.parse(m.data);}catch(e){return;}
+    if(msg[0]==='EVENT'&&msg[2]){ const pg=NET.page[url]; if(pg&&msg[1]==='u'+pg.n){pg.count++; if(msg[2].created_at<pg.oldest)pg.oldest=msg[2].created_at;} receive(msg[2],url); }
+    else if(msg[0]==='OK'){ const gg=G(); if(gg&&msg[2]){ gg.acks=gg.acks||{}; gg.acks[msg[1]]=gg.acks[msg[1]]||[]; if(!gg.acks[msg[1]].includes(url))gg.acks[msg[1]].push(url); gg.outbox=(gg.outbox||[]).filter(id=>id!==msg[1]); save(); soon(); } }
+    else if(msg[0]==='EOSE'){ NET.status[url]='connected'; soon();
+      // Some relays send only a few hundred entries per request. If this one sent a full page, ask for the older ones too.
+      const pg=NET.page[url]; const gg=G();
+      if(pg&&gg&&msg[1]==='u'+pg.n&&pg.count>=100&&pg.n<200&&isFinite(pg.oldest)){ const until=pg.oldest; pg.n++; pg.count=0; pg.oldest=Infinity; ws.send(JSON.stringify(['CLOSE','u'+(pg.n-1)])); ws.send(JSON.stringify(['REQ','u'+pg.n,{kinds:[KIND],'#g':[gtag(gg.id)],until}])); } }
+    else if(msg[0]==='NOTICE'||msg[0]==='CLOSED'){ NET.status[url]='connected'; } };
+  ws.onclose=()=>{ if(NET.sockets[url]===ws){ delete NET.sockets[url]; NET.status[url]='offline'; scheduleRetry(url); soon(); } };
+  ws.onerror=()=>{ NET.status[url]='offline'; };
+}
+function scheduleRetry(url){ const n=(NET.tries[url]||0)+1; NET.tries[url]=n; clearTimeout(NET.timers[url]); NET.timers[url]=setTimeout(()=>{ const g=G(); if(g&&!g.practice&&g.relays.includes(url)&&NET.gid===g.id)openSocket(url); },Math.min(60000,2000*Math.pow(2,n-1))); }
+function flushOutbox(url){ const g=G(); if(!g)return; (g.outbox||[]).forEach(id=>{ const ev=g.events[id]; const ws=NET.sockets[url]; if(ev&&ws&&ws.readyState===1)ws.send(JSON.stringify(['EVENT',ev])); }); }
+function publish(ev){ // send this one entry once; anything a relay has not confirmed is re-sent on reconnect or every 30 seconds
+  const g=G(); g.outbox=g.outbox||[]; if(!g.outbox.includes(ev.id))g.outbox.push(ev.id); save();
+  Object.values(NET.sockets).forEach(ws=>{ if(ws.readyState===1)ws.send(JSON.stringify(['EVENT',ev])); });
+}
+setInterval(()=>{ const g=G(); if(g&&!g.practice&&(g.outbox||[]).length)Object.keys(NET.sockets).forEach(flushOutbox); },30000);
+function republishAll(){ // gently: a few entries at a time, so relays are not flooded
+  const g=G(), evs=Object.values(g.events), open=Object.values(NET.sockets).filter(ws=>ws.readyState===1); if(!open.length)return 0;
+  let i=0; (function next(){ evs.slice(i,i+20).forEach(ev=>open.forEach(ws=>{ if(ws.readyState===1)ws.send(JSON.stringify(['EVENT',ev])); })); i+=20; if(i<evs.length)setTimeout(next,400); })();
+  return evs.length; }
+function receive(ev,url){
+  const g=G(); if(!g||!ev||!ev.id||g.events[ev.id])return;
+  const r=openEntry(g,ev);
+  if(r.bad){ g.rejected=g.rejected||{}; if(!g.rejected[ev.id]){g.rejected[ev.id]={why:r.bad,from:url,at:Date.now()};save();} return; }
+  g.events[ev.id]=ev; g.seen=g.seen||{}; g.seen[ev.id]=Date.now(); save(); soon();
+}
+let soonTimer=null; function soon(){ clearTimeout(soonTimer); soonTimer=setTimeout(render,120); }
+
+/* ── Adding an entry of my own: checked against the rules first, then signed and sent ── */
+let S=null;
+function refresh(){ const g=G(); S=g?replay(entries(g),now(),g.genesisId):null; }
+function heads(g){ return entries(g).slice(-3).map(e=>e.id); }
+function add(type,data){
+  const g=G(), list=entries(g), last=list[list.length-1];
+  const inner={v:1,g:g.id,type,t:Math.max(now(),last?last.t+1:0),data,prev:heads(g)};
+  const ev=seal(g,mySk(),inner), e=openEntry(g,ev);
+  const before=replay(list,e.t,g.genesisId).problems.length;
+  const after=replay(list.concat([e]),e.t,g.genesisId);
+  if(after.problems.length>before){ toast(after.problems[after.problems.length-1].msg,true); return false; }
+  g.events[ev.id]=ev; g.seen=g.seen||{}; g.seen[ev.id]=Date.now();
+  if(!g.practice)publish(ev);
+  save(); refresh(); return ev;
+}
+
+/* ── Invites and recovery codes ── */
+function inviteCode(g){ return 'UNRIG1.'+b64u(JSON.stringify({g:g.id,k:g.key,s:g.genesisId,r:g.relays,n:g.name})); }
+function recoveryCode(g){ return 'UNRIGKEY1.'+b64u(JSON.stringify({g:g.id,k:g.key,s:g.genesisId,r:g.relays,n:g.name,sk:g.sk})); }
+function parseCode(text){
+  const t=String(text||'').trim(); const m=t.match(/(UNRIG(?:KEY)?1)\.([A-Za-z0-9_-]+)/); if(!m)return null;
+  try{ const d=JSON.parse(unb64u(m[2])); if(!/^[0-9a-f]{64}$/.test(d.g)||!/^[0-9a-f]{64}$/.test(d.k)||!/^[0-9a-f]{64}$/.test(d.s))return null;
+    d.r=(Array.isArray(d.r)?d.r:DEFAULT_RELAYS).filter(u=>/^wss?:\/\/[^\s"'<>]+$/.test(u)).slice(0,10); if(!d.r.length)d.r=DEFAULT_RELAYS.slice();
+    d.n=String(d.n||'A group').slice(0,80); if(d.sk&&!/^[0-9a-f]{64}$/.test(d.sk))return null; d.recovery=m[1]==='UNRIGKEY1'; return d; }catch(e){ return null; }
+}
+function inviteLink(g){ return /^https?:/.test(location.protocol)?location.origin+location.pathname+'#join='+inviteCode(g):''; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SCREENS
+   ═══════════════════════════════════════════════════════════════════════════ */
+let tab='home', toastTimer=null, pendingChallenge=null, lastCheck=null, startView=null, joinDraft=null;
+function toast(msg,isBad){ const el=document.getElementById('toast'); el.innerHTML='<div class="toast'+(isBad?' bad':'')+'">'+esc(msg)+'</div>'; clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.innerHTML='',4500); }
+const TABS=[['home','Home'],['proposals','Proposals'],['members','Members'],['disputes','Disputes'],['stewards','Stewards'],['invite','Invite & sync'],['record','The record'],['rules','Our rules'],['charter','How it keeps the charter']];
+const nm=id=>esc(S.nameOf(id));
+const tagOf=id=>'<span class="tag" title="Their key begins '+esc(id.slice(0,8))+'">·'+esc(id.slice(0,4))+'</span>';
+const amMember=()=>S&&S.active(myPk(),now());
+
+function render(){
+  const g=G();
+  if(!g){ document.getElementById('tabs').innerHTML=''; renderStart(); return; }
+  connect(); refresh();
+  const me=myPk(), m=S.members[me];
+  const relays=g.practice?[]:g.relays, up=relays.filter(u=>NET.status[u]==='connected').length;
+  document.getElementById('brand').innerHTML=esc(S.name||g.name)+'<small>'+(g.practice?'Practice group on this device only':'Unrigged · a group decides together')+'</small>';
+  document.getElementById('who').innerHTML=(g.practice?
+      '<label for="me" class="sr">Acting as</label><span>Acting as</span> <select id="me">'+S.order.filter(id=>S.active(id,now())).map(id=>'<option value="'+id+'"'+(id===me?' selected':'')+'>'+esc(S.members[id].name)+'</option>').join('')+'</select><span class="chip">'+esc(fmtDate(now()))+'</span>'
+     :'<span>'+(m?esc(m.name)+(S.active(me,now())?'':' (waiting to join)'):'You')+'</span><span class="chip" title="Relays connected"><span class="dot" style="background:'+(up?'#3fae74':'#d9534f')+'"></span>'+(up?up+' of '+relays.length+' relays':'offline')+'</span>')+
+    '<button class="btn ghost small" style="color:inherit;border-color:rgba(255,255,255,.35)" data-act="switchGroup">Groups</button>';
+  const meSel=document.getElementById('me'); if(meSel)meSel.onchange=e=>{g.me=e.target.value;save();render();};
+  if(!S.genesis){ document.getElementById('tabs').innerHTML=''; document.getElementById('main').innerHTML=waitingForGroup(); wire(); return; }
+  const turns=myTurns().length;
+  document.getElementById('tabs').innerHTML='<div class="tabs-in">'+TABS.map(([k,l])=>'<button class="tab" data-tab="'+k+'"'+(k===tab?' aria-current="page"':'')+'>'+l+(k==='home'&&turns?'<span class="count">'+turns+'</span>':'')+'</button>').join('')+'</div>';
+  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();window.scrollTo(0,0);});
+  const screens={home,proposals,members,disputes,stewards,invite,record,rules,charter};
+  document.getElementById('main').innerHTML=(screens[tab]||home)();
+  wire();
+}
+function wire(){
+  document.querySelectorAll('[data-act]').forEach(el=>{
+    const ev=el.tagName==='FORM'?'submit':el.tagName==='SELECT'?'change':'click';
+    if(el.dataset.wired)return; el.dataset.wired='1';
+    el.addEventListener(ev,e=>{e.preventDefault();const f=ACT[el.dataset.act];if(f)f(el,e);});
+  });
+}
+function waitingForGroup(){
+  const g=G();
+  return '<div class="card"><h2>Fetching '+esc(g.name)+'…</h2><p>Your phone is asking the relays for the group\'s record. This usually takes a few seconds.</p>'+
+    relayList(g)+'<p class="small muted">If it never arrives, the person who invited you may need to open the group once so their phone sends it, or the relays in this invite may be unreachable from where you are.</p>'+
+    '<button class="btn ghost small" data-act="leaveDevice">Remove this group from this phone</button></div>';
+}
+function relayList(g){ return '<ul class="list small">'+g.relays.map(u=>{const s=NET.status[u]||'not connected';return '<li><span class="dot" style="background:'+(s==='connected'?'#3fae74':s==='connecting'?'#e3a649':'#d9534f')+'"></span>'+esc(u)+' <span class="muted">· '+esc(s)+'</span></li>';}).join('')+'</ul>'; }
+
+/* ── Things waiting on me ── */
+function myTurns(){
+  const t=now(), me=myPk(), out=[], st=S.settings, mine=S.members[me];
+  if(!S.active(me,t))return out;
+  S.pOrder.map(id=>S.proposals[id]).filter(p=>p.status==='open'&&t>=p.voteOpens&&S.canVote(me,p.voteOpens)&&!p.votes[me]).forEach(p=>out.push('Vote on "'+esc(p.title)+'"'));
+  S.cOrder.map(id=>S.challenges[id]).filter(c=>c.status==='hearing'&&c.panel.includes(me)&&!c.rulings[me]).forEach(()=>out.push('You were drawn to hear a dispute. Give your ruling under Disputes.'));
+  S.order.map(id=>S.members[id]).filter(m=>m.admittedAt==null&&!m.removed&&!m.left).forEach(m=>{
+    if(m.seat!=null&&me===S.creator&&S.bootstrapOpen(t))out.push(esc(m.name)+' says they are a founder ('+esc(S.seats[m.seat].name)+'). Confirm them under Members if it is really them.');
+    else if(m.household.toLowerCase()!==mine.household.toLowerCase()&&!m.vouches.some(v=>v.by===me))out.push(esc(m.name)+' is waiting for vouches, if you know them.');
+  });
+  Object.values(S.requests).filter(r=>r.status==='waiting'&&r.by!==me&&S.isSteward(me,t)).forEach(()=>out.push('A steward asked to hide a comment. See Stewards.'));
+  return out;
+}
+
+/* ── Home ── */
+function home(){
+  const t=now(), st=S.settings, me=myPk(), m=S.members[me];
+  const actives=S.order.filter(id=>S.active(id,t)), voters=S.order.filter(id=>S.canVote(id,t));
+  const open=S.pOrder.map(id=>S.proposals[id]).filter(p=>p.status==='open');
+  const waiting=S.order.map(id=>S.members[id]).filter(x=>x.admittedAt==null&&!x.removed&&!x.left);
+  const hearing=S.cOrder.map(id=>S.challenges[id]).filter(c=>c.status==='hearing');
+  const ems=S.eOrder.map(id=>S.emergencies[id]).filter(e=>e.status==='in effect');
+  const turns=myTurns(), g=G();
+  const unsent=(g.outbox||[]).length, missing=missingCount();
+  let status='';
+  if(!m) status='<div class="note"><strong>You are not in this group yet.</strong> Ask to join under Members.</div>';
+  else if(!S.active(me,t)&&!m.left) status='<div class="note blue"><strong>Your request to join is waiting.</strong> '+(m.seat!=null&&S.bootstrapOpen(t)?'The person who started the group confirms founders. Let them know you have asked.':'You need '+st.vouchesNeeded+' vouches from members of different households ('+m.vouches.length+' so far). Let members you know see you on the Members tab.')+'</div>';
+  if(S.bootstrapOpen(t)&&S.seats.some(s=>!s.claimedBy)) status+='<div class="note blue small"><strong>Founding period</strong>, until '+esc(fmtDate(S.genesis.t+BOOTSTRAP_DAYS*DAY))+'. Founding seats still open: '+S.seats.filter(s=>!s.claimedBy).map(s=>esc(s.name)).join(', ')+'. Share the invite (Invite & sync) with them. After this, everyone joins by vouching.</div>';
+  if(unsent&&!g.practice) status+='<div class="note small">'+unsent+' of your entries have not reached a relay yet. They will send when you are back online.</div>';
+  if(missing) status+='<div class="note small">Your copy is missing '+missing+' entr'+(missing===1?'y':'ies')+' that other members have seen. They usually arrive in a moment. If they never do, a relay may be holding them back; see The record.</div>';
+  return (ems.length?ems.map(e=>'<div class="note bad"><strong>Emergency decision in effect</strong> until '+esc(fmtDate(e.until))+', unless the group confirms it by vote: '+esc(e.text)+'</div>').join(''):'')+status+
+  '<div class="stats">'+
+    statCard(actives.length,actives.length===1?'member':'members',voters.length+' can vote now')+
+    statCard(open.length,open.length===1?'open proposal':'open proposals',open.filter(p=>t>=p.voteOpens).length+' being voted on')+
+    statCard(waiting.length,'waiting to join','need '+st.vouchesNeeded+' vouches each')+
+    statCard(hearing.length,hearing.length===1?'dispute being heard':'disputes being heard','by members drawn by lot')+
+  '</div>'+
+  (m&&S.active(me,t)?'<div class="card"><h2>Your turn, '+esc(m.name)+'</h2>'+(turns.length?'<ul>'+turns.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<p class="muted">Nothing is waiting on you right now.</p>')+'</div>':'')+
+  '<div class="card"><h2>What happened lately</h2><ul class="list">'+S.happenings.slice(-8).reverse().map(h=>'<li><span class="muted small">'+esc(fmtDT(h.t))+'</span><br>'+esc(h.text)+'</li>').join('')+'</ul></div>'+
+  (g.practice?'<div class="card"><h2>Practice clock</h2><p class="small muted">Proposals wait for discussion before anyone votes, so trying things out takes days. Move the clock forward to see what happens next. Real groups have no clock to move.</p>'+
+    '<div class="row"><button class="btn ghost small" data-act="skip" data-days="1">Skip 1 day</button><button class="btn ghost small" data-act="skip" data-days="7">Skip 1 week</button><button class="btn ghost small" data-act="skip" data-days="30">Skip 30 days</button></div></div>'+
+    '<div class="note blue small"><strong>This is a practice group.</strong> It lives only on this device, and you can act as anyone to see how things work. A real group is started from the Groups button: each person then uses their own phone and can only act as themselves.</div>':'');
+}
+function statCard(n,label,sub){ return '<div class="card"><div class="stat">'+n+'</div><div><strong>'+label+'</strong></div><div class="small muted">'+esc(sub)+'</div></div>'; }
+function missingCount(){ const g=G(), have=new Set(Object.keys(g.events)); const miss=new Set(); entries(g).forEach(e=>e.prev.forEach(p=>{if(!have.has(p))miss.add(p);})); return miss.size; }
+
+/* ── Proposals ── */
+const KIND_LABEL={ordinary:'Decision',rules:'Change our rules',grant:'Make someone a steward',recall:'Remove a steward',admit:'Admit someone by vote'};
+const daysLeft=t=>{const d=Math.ceil((t-now())/DAY);return d<=0?'today':d===1?'1 day':d+' days';};
+function stage(p){
+  const t=now();
+  if(p.annulled)return '<span class="chip bad">Overturned by a panel</span>';
+  if(p.status==='passed')return '<span class="chip ok">Passed</span>';
+  if(p.status==='failed')return '<span class="chip bad">Did not pass</span>';
+  if(p.status==='no-quorum')return '<span class="chip warn">Did not count: too few took part</span>';
+  if(t<p.voteOpens)return '<span class="chip blue">Discussing · voting opens in '+daysLeft(p.voteOpens)+'</span>';
+  return '<span class="chip warn">Voting · closes in '+daysLeft(p.voteEnds)+'</span>';
+}
+function proposals(){
+  const t=now(), list=S.pOrder.slice().reverse().map(id=>S.proposals[id]);
+  const waiting=S.order.map(id=>S.members[id]).filter(m=>m.admittedAt==null&&!m.removed&&!m.left);
+  const members=S.order.filter(id=>S.active(id,t));
+  const stewards=[...new Set(S.powers.filter(w=>!w.recalled&&w.from<=t&&t<w.until).map(w=>w.member))];
+  return (amMember()?'<div class="card"><h2>Propose something</h2>'+
+   '<form data-act="propose">'+
+   '<label for="pk">What kind</label><select id="pk" name="kind">'+Object.entries(KIND_LABEL).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select>'+
+   '<div id="pk-extra"></div>'+
+   '<label for="pt">Title</label><input id="pt" name="title" maxlength="120" required placeholder="Start a shared tool library">'+
+   '<label for="px">Details <span class="hint">What it is, what it would take, who it affects</span></label><textarea id="px" name="text" maxlength="4000"></textarea>'+
+   '<p class="small muted">Everyone gets '+S.settings.commentDays+' days to read and discuss before voting opens ('+S.settings.ruleCommentDays+' days for a rule change). Then voting is open for '+S.settings.voteDays+' days.</p>'+
+   '<button class="btn" type="submit">Post the proposal</button></form>'+
+   '<template id="tpl-grant"><label for="pm">Who</label><select id="pm" name="member">'+members.map(id=>'<option value="'+id+'">'+nm(id)+'</option>').join('')+'</select><label for="pd">For how many days <span class="hint">at most '+S.settings.termDays+'</span></label><input id="pd" name="days" type="number" min="1" max="'+S.settings.termDays+'" value="'+Math.min(90,S.settings.termDays)+'"></template>'+
+   '<template id="tpl-recall"><label for="pm">Which steward</label><select id="pm" name="member">'+(stewards.length?stewards.map(id=>'<option value="'+id+'">'+nm(id)+'</option>').join(''):'<option value="">There are no stewards right now</option>')+'</select></template>'+
+   '<template id="tpl-admit"><label for="pm">Who is asking to join</label><select id="pm" name="member">'+(waiting.length?waiting.map(m=>'<option value="'+m.id+'">'+esc(m.name)+'</option>').join(''):'<option value="">Nobody is waiting to join</option>')+'</select></template>'+
+   '<template id="tpl-rules">'+SETTINGS.map(d=>'<label for="r-'+d.k+'">'+esc(d.label)+' <span class="hint">'+esc(d.unit)+'; now '+S.settings[d.k]+', allowed '+d.min+' to '+d.max+'</span></label><input id="r-'+d.k+'" name="s-'+d.k+'" type="number" min="'+d.min+'" max="'+d.max+'" value="'+S.settings[d.k]+'">').join('')+'</template>'+
+   '</div>':'')+
+   (list.length?list.map(propCard).join(''):'<div class="card muted">No proposals yet.</div>');
+}
+function lateNote(eid){ const g=G(), e=openCache[eid], seen=(g.seen||{})[eid]; if(!e||!seen||g.practice)return ''; const late=seen-e.t; return late>2*3600*1000?' <span class="chip warn" title="Arrived on this phone long after the time it claims">arrived '+Math.round(late/3600000)+' h after its stated time</span>':''; }
+function propCard(p){
+  const t=now(), me=myPk(), voting=p.status==='open'&&t>=p.voteOpens, mine=p.votes[me];
+  const canVote=S.canVote(me,p.voteOpens), comments=p.comments.map(id=>S.comments[id]);
+  const extra=p.kind==='grant'?'<p class="small"><strong>Steward:</strong> '+nm(p.payload.member)+' for '+esc(p.payload.days)+' days</p>':
+    p.kind==='recall'?'<p class="small"><strong>Remove steward:</strong> '+nm(p.payload.member)+'</p>':
+    p.kind==='admit'?'<p class="small"><strong>Admit:</strong> '+nm(p.payload.member)+'</p>':
+    p.kind==='rules'?'<details class="small"><summary>The rule changes</summary><table class="simple">'+SETTINGS.filter(d=>p.payload.settings&&p.payload.settings[d.k]!==undefined&&Number(p.payload.settings[d.k])!==(p.prevSettings||S.settings)[d.k]).map(d=>'<tr><td>'+esc(d.label)+'</td><td>'+esc(p.payload.settings[d.k])+' '+esc(d.unit)+'</td></tr>').join('')+'</table></details>':'';
+  let tally='';
+  const lateVotes=Object.values(p.voteTimes).filter(id=>lateNote(id)).length;
+  if(p.result){const r=p.result;
+    tally='<div class="bar" aria-hidden="true"><span style="width:'+pct(r.yes,r.eligible)+'%;background:var(--accent)"></span><span style="width:'+pct(r.no,r.eligible)+'%;background:var(--bad)"></span><span style="width:'+pct(r.abstain,r.eligible)+'%;background:var(--muted)"></span></div>'+
+      '<p class="small">'+r.yes+' yes · '+r.no+' no · '+r.abstain+' abstain, of '+r.eligible+' who could vote. Turnout '+pct(r.turnout,r.eligible)+'% (needed '+S.settings.quorumPct+'%). '+(r.yes+r.no?'Yes share '+pct(r.yes,r.yes+r.no)+'% (needed '+(p.kind==='rules'?'at least ':'more than ')+r.need+'%).':'')+'</p>';
+  } else if(voting){ const n=Object.keys(p.votes).length; tally='<p class="small muted">'+n+' vote'+(n===1?'':'s')+' so far. Votes are open: every member can see who voted which way.</p>'; }
+  if(Object.keys(p.votes).length)tally+='<details class="small"><summary>See the votes</summary><ul>'+Object.entries(p.votes).map(([id,v])=>'<li>'+nm(id)+tagOf(id)+': '+esc(v)+lateNote(p.voteTimes[id])+'</li>').join('')+'</ul></details>';
+  if(lateVotes)tally+='<p class="small" style="color:var(--warn)">'+lateVotes+' vote'+(lateVotes===1?'':'s')+' reached this phone long after the time it claims. If that looks like a vote slipped in after voting closed, challenge the result.</p>';
+  return '<div class="card"><div><span class="chip">'+esc(KIND_LABEL[p.kind])+'</span> '+stage(p)+'<h3 style="margin-top:.4em">'+esc(p.title)+'</h3></div>'+
+    '<p class="small muted">Proposed by '+nm(p.by)+' on '+esc(fmtDate(p.t))+' · voting '+esc(fmtDate(p.voteOpens))+' to '+esc(fmtDate(p.voteEnds))+'</p>'+
+    (p.text?'<p style="white-space:pre-wrap">'+esc(p.text)+'</p>':'')+extra+tally+
+    (voting&&amMember()?(canVote?'<div class="row" role="group" aria-label="Your vote">'+['yes','no','abstain'].map(c=>'<button class="btn '+(mine===c?'':'ghost')+' small" data-act="vote" data-p="'+p.id+'" data-c="'+c+'" aria-pressed="'+(mine===c)+'">'+(c==='yes'?'Yes':c==='no'?'No':'Abstain')+'</button>').join('')+(mine?'<span class="small muted">You voted '+esc(mine)+'. You can change it until voting closes.</span>':'')+'</div>':'<p class="small muted">You cannot vote on this one: you were not yet a voting member when voting opened.</p>'):'')+
+    '<details style="margin-top:.6em"><summary>Discussion ('+comments.filter(c=>!c.hidden).length+')</summary>'+
+      comments.map(c=>'<div class="comment">'+(c.hidden?'<span class="muted small">Hidden by '+nm(c.hiddenBy[0])+' and '+nm(c.hiddenBy[1])+': '+esc(c.hiddenReason)+'. It stays in the record, and the writer can challenge it under Disputes. <button class="btn bad small" data-act="openChallenge" data-type="comment" data-target="'+c.id+'">Challenge</button></span>':'<strong>'+nm(c.by)+'</strong> <span class="muted small">'+esc(fmtDT(c.t))+'</span><br><span style="white-space:pre-wrap">'+esc(c.text)+'</span>')+'</div>').join('')+
+      (p.status==='open'&&amMember()?'<form data-act="comment" data-p="'+p.id+'"><label for="c-'+p.id.slice(0,8)+'" class="sr">Add to the discussion</label><textarea id="c-'+p.id.slice(0,8)+'" name="text" maxlength="2000" placeholder="Add to the discussion" required></textarea><button class="btn small" type="submit" style="margin-top:6px">Post</button></form>':'')+
+    '</details>'+
+    (!p.annulled&&amMember()?'<div style="margin-top:.6em"><button class="btn bad small" data-act="openChallenge" data-type="proposal" data-target="'+p.id+'">Challenge this</button></div>':'')+
+  '</div>';
+}
+
+/* ── Members ── */
+function members(){
+  const t=now(),st=S.settings, me=myPk(), mine=S.members[me];
+  const rows=S.order.map(id=>S.members[id]);
+  const waiting=rows.filter(m=>m.admittedAt==null&&!m.removed&&!m.left);
+  const current=rows.filter(m=>m.admittedAt!=null&&!m.left&&!m.removed);
+  const formerCount=rows.filter(m=>m.left).length, removed=rows.filter(m=>m.removed);
+  let out='';
+  if(!mine) out+=joinCard();
+  if(mine&&S.active(me,t)){
+    const used=mine.vouchedFor.filter(x=>x.t>t-365*DAY).length;
+    out+='<div class="card"><h2>Waiting to join</h2><p class="small muted">A new member needs '+st.vouchesNeeded+' vouches from members of different households. Vouch only for people you know are real, and who they say they are. Each member can vouch for up to '+st.vouchLimit+' people a year; you have used '+used+'.'+(mine.noVouch?' <strong>You lost the right to vouch</strong> after vouching for someone a panel found was not real.':'')+'</p>'+
+    (waiting.length?'<ul class="list">'+waiting.map(m=>{
+      const founderClaim=m.seat!=null&&S.bootstrapOpen(t)&&!S.seats[m.seat].claimedBy;
+      const hh=new Set(m.vouches.map(v=>S.members[v.by].household.toLowerCase()));
+      const can=!mine.noVouch&&m.household.toLowerCase()!==mine.household.toLowerCase()&&!m.vouches.some(v=>v.by===me)&&!hh.has(mine.household.toLowerCase())&&used<st.vouchLimit;
+      const why=m.household.toLowerCase()===mine.household.toLowerCase()?'Same household as you':m.vouches.some(v=>v.by===me)?'You vouched':hh.has(mine.household.toLowerCase())?'Your household already vouched':used>=st.vouchLimit?'Your vouch limit is used up':mine.noVouch?'You cannot vouch':'';
+      return '<li><div class="split"><div><strong>'+esc(m.name)+'</strong>'+tagOf(m.id)+' <span class="muted small">household: '+esc(m.household)+' · asked '+esc(fmtDate(m.requestedAt))+'</span>'+
+        (founderClaim?'<br><span class="chip blue">says they are founder "'+esc(S.seats[m.seat].name)+'"</span>':'')+
+        '<br><span class="small">'+m.vouches.length+' of '+st.vouchesNeeded+' vouches'+(m.vouches.length?': '+m.vouches.map(v=>nm(v.by)).join(', '):'')+'</span></div>'+
+        '<div class="row">'+(founderClaim&&me===S.creator?'<button class="btn small" data-act="confirmSeat" data-m="'+m.id+'">Confirm: this is '+esc(S.seats[m.seat].name)+'</button>':'')+
+        (can?'<button class="btn '+(founderClaim?'ghost ':'')+'small" data-act="vouch" data-m="'+m.id+'">I vouch for '+esc(m.name)+'</button>':'<span class="small muted">'+esc(why)+'</span>')+'</div></div></li>';}).join('')+'</ul>':'<p class="muted">Nobody is waiting.</p>')+
+    '<p class="small muted">Someone with nobody to vouch for them can ask the group to admit them by vote: propose "Admit someone by vote" under Proposals.</p></div>';
+  } else if(waiting.length){ out+='<div class="card"><h2>Waiting to join</h2><ul class="list">'+waiting.map(m=>'<li><strong>'+esc(m.name)+'</strong>'+tagOf(m.id)+' <span class="small muted">'+m.vouches.length+' of '+st.vouchesNeeded+' vouches</span></li>').join('')+'</ul></div>'; }
+  out+='<div class="card"><h2>Members ('+current.length+')</h2><ul class="list">'+current.map(m=>{
+      const voteFrom=m.admittedAt+st.waitDays*DAY, steward=S.isSteward(m.id,t);
+      return '<li><div class="split"><div><strong>'+esc(m.name)+'</strong>'+tagOf(m.id)+' '+(m.id===me?'<span class="chip">you</span> ':'')+(m.founder?'<span class="chip">founder</span> ':'')+(steward?'<span class="chip blue">steward</span> ':'')+(!m.founder&&voteFrom>t?'<span class="chip warn">can vote from '+esc(fmtDate(voteFrom))+'</span>':'')+
+        '<br><span class="small muted">household: '+esc(m.household)+' · member since '+esc(fmtDate(m.admittedAt))+(m.byVote?' (admitted by vote)':m.founder?'':' · vouched for by '+m.vouches.map(v=>nm(v.by)).join(', '))+'</span></div>'+
+        '<div>'+(m.founder||!amMember()||m.id===me?'':'<button class="btn bad small" data-act="openChallenge" data-type="member" data-target="'+m.id+'">Challenge</button>')+'</div></div></li>';}).join('')+'</ul>'+
+    (formerCount?'<p class="small muted">'+formerCount+' former member'+(formerCount===1?'':'s')+'. Their past votes still count; their names no longer show.</p>':'')+
+    (removed.length?'<p class="small muted">Removed after a panel found they were not real: '+removed.map(m=>esc(m.name)).join(', ')+'.</p>':'')+
+    '<p class="small muted">The short code after each name is the start of that person\'s key. Two people can share a name, never a key.</p></div>';
+  if(mine&&!mine.left) out+='<div class="card"><h2>Leaving</h2><p class="small">Anyone can leave at any time. Your past votes would still count, but your name would no longer show anywhere.</p><button class="btn bad small" data-act="leave">Leave the group</button></div>';
+  return out;
+}
+function joinCard(){
+  const t=now(), open=S.bootstrapOpen(t)?S.seats.map((s,i)=>({s,i})).filter(x=>!x.s.claimedBy):[];
+  return '<div class="card"><h2>Ask to join '+esc(S.name)+'</h2><p class="small muted">Use whatever name the group knows you by. No address, phone or ID is asked for or kept.</p><form data-act="requestJoin">'+
+    '<div class="grid2"><div><label for="jn">Your name</label><input id="jn" name="name" maxlength="60" required></div><div><label for="jh">Household <span class="hint">a word your group uses, like a street or family name</span></label><input id="jh" name="household" maxlength="40" required></div></div>'+
+    (open.length?'<label for="js">Are you one of the founders?</label><select id="js" name="seat"><option value="">No, I will ask members to vouch for me</option>'+open.map(x=>'<option value="'+x.i+'">Yes: '+esc(x.s.name)+' ('+esc(x.s.household)+')</option>').join('')+'</select>':'')+
+    '<button class="btn" type="submit" style="margin-top:10px">Ask to join</button></form></div>';
+}
+
+/* ── Disputes (Article 9) ── */
+function disputes(){
+  const me=myPk(), list=S.cOrder.slice().reverse().map(id=>S.challenges[id]);
+  const targetText=c=>c.targetType==='member'?'whether '+nm(c.target)+' is a real member':c.targetType==='proposal'?'"'+esc(S.proposals[c.target].title)+'"':'a hidden comment';
+  return '<div class="note blue small">When someone challenges a member, a decision or a hidden comment, '+S.settings.panelSize+' members are drawn by lot to hear it. Anyone involved is left out of the draw. The draw is worked out from the challenge\'s own fingerprint, so every phone gets the same names. One appeal is allowed, to a larger panel.</div>'+
+   (pendingChallenge?challengeForm():'')+
+   (list.length?list.map(c=>{
+     const ups=Object.values(c.rulings).filter(r=>r.decision==='uphold').length,rej=Object.values(c.rulings).filter(r=>r.decision==='reject').length;
+     const onPanel=c.panel.includes(me)&&c.status==='hearing'&&!c.rulings[me];
+     return '<div class="card"><div class="split"><h3>Challenge about '+targetText(c)+'</h3>'+(c.status==='decided'?'<span class="chip '+(c.decision==='uphold'?'ok':'')+'">'+(c.decision==='uphold'?'Challenge agreed':'Challenge turned down')+(c.round===2?' on appeal':'')+'</span>':c.status==='stuck'?'<span class="chip bad">Waiting for enough members to draw a panel</span>':'<span class="chip warn">Being heard'+(c.round===2?' on appeal':'')+'</span>')+'</div>'+
+      '<p class="small muted">Raised by '+nm(c.by)+' on '+esc(fmtDate(c.t))+'</p><p style="white-space:pre-wrap">'+esc(c.reason)+'</p>'+
+      (c.panel.length?'<p class="small"><strong>Panel'+(c.round===2?' (appeal)':'')+':</strong> '+c.panel.map(id=>nm(id)+(c.rulings[id]?' ('+(c.rulings[id].decision==='uphold'?'agrees':'disagrees')+')':'')).join(', ')+'. Drawn from '+c.pool+' members who were not involved.</p>':'')+
+      '<details class="small"><summary>Check the draw yourself</summary><p>Seed: <span class="mono">'+esc(c.seed)+'</span>. Sort the eligible members\' keys, shuffle them with this seed, take the first '+(c.panel.length||c.size)+'. Every phone does exactly this.</p></details>'+
+      Object.entries(c.rulings).map(([id,r])=>'<div class="comment"><strong>'+nm(id)+'</strong>: '+(r.decision==='uphold'?'agrees with the challenge':'disagrees')+(r.reason?'. '+esc(r.reason):'')+'</div>').join('')+
+      (c.history.length?'<details class="small"><summary>First hearing</summary>'+c.history.map(h=>'<p>Panel: '+h.panel.map(nm).join(', ')+'. Decision: '+(h.decision==='uphold'?'agreed':'turned down')+'.</p>').join('')+'</details>':'')+
+      (onPanel?'<form data-act="rule" data-c="'+c.id+'" style="margin-top:8px"><label for="rr-'+c.id.slice(0,8)+'">Your ruling</label><textarea id="rr-'+c.id.slice(0,8)+'" name="reason" placeholder="Your reasons, in a sentence or two" maxlength="1500"></textarea><div class="row" style="margin-top:6px"><button class="btn small" type="submit" data-d="uphold">Agree with the challenge</button><button class="btn ghost small" type="submit" data-d="reject">Disagree</button></div></form>':
+        c.status==='hearing'?'<p class="small muted">Waiting for '+(Math.floor(c.panel.length/2)+1)+' panel members to agree ('+ups+' agree, '+rej+' disagree so far).</p>':'')+
+      (c.status==='decided'&&c.round===1&&amMember()?'<button class="btn ghost small" data-act="appeal" data-c="'+c.id+'">Appeal to a larger panel</button>':'')+
+      (c.status==='stuck'?'<p class="small">A panel needs at least 3 members who were not involved'+(c.round===2?' and did not sit on the first panel':'')+'. Only '+c.pool+' are free right now.'+(c.round===2?' The first decision stands until then.':'')+'</p>'+(amMember()?'<button class="btn ghost small" data-act="redraw" data-c="'+c.id+'">Try the draw again</button>':''):'')+
+     '</div>';}).join(''):'<div class="card muted">No disputes yet. Use the "Challenge" buttons on members, proposals and hidden comments.</div>');
+}
+function challengeForm(){
+  const c=pendingChallenge;
+  const what=c.type==='member'?'whether '+nm(c.target)+' is a real member':c.type==='proposal'?'"'+esc(S.proposals[c.target].title)+'"':'a hidden comment';
+  return '<div class="card"><h2>Challenge '+what+'</h2><form data-act="challenge"><label for="cr">What is wrong, and why <span class="hint">the panel will read this</span></label><textarea id="cr" name="reason" required maxlength="2000"></textarea>'+
+    '<div class="row" style="margin-top:8px"><button class="btn" type="submit">Raise the challenge</button><button class="btn ghost" type="button" data-act="cancelChallenge">Cancel</button></div></form></div>';
+}
+
+/* ── Stewards (Articles 2 and 8) ── */
+function stewards(){
+  const t=now(), me=myPk(), active=S.powers.filter(w=>!w.recalled&&w.from<=t&&t<w.until), amSteward=S.isSteward(me,t);
+  const waitReq=Object.values(S.requests).filter(r=>r.status==='waiting'), waitEm=S.eOrder.map(id=>S.emergencies[id]).filter(e=>e.status==='waiting');
+  const visibleComments=Object.values(S.comments).filter(c=>!c.hidden&&!waitReq.some(r=>r.target===c.id));
+  return '<div class="note blue small">Stewards hold the only special powers: hiding a comment that breaks the group\'s floor, and declaring an emergency. The group grants the role by vote, for at most '+S.settings.termDays+' days, and can take it back by vote. Every use of power needs two different stewards and is written in the record.</div>'+
+  '<div class="card"><h2>Stewards now</h2>'+(active.length?'<ul class="list">'+active.map(w=>'<li><strong>'+nm(w.member)+'</strong> <span class="small muted">until '+esc(fmtDate(w.until))+'</span></li>').join('')+'</ul>':'<p class="muted">No one. Propose "Make someone a steward" under Proposals.</p>')+'</div>'+
+  (waitReq.length||waitEm.length?'<div class="card"><h2>Waiting for a second steward</h2><ul class="list">'+
+    waitReq.map(r=>'<li><strong>Hide a comment</strong> asked by '+nm(r.by)+': '+esc(r.reason)+'<div class="comment">'+esc(S.comments[r.target].text)+'</div>'+(amSteward&&r.by!==me?'<button class="btn small" data-act="confirm" data-r="'+r.id+'">I agree: hide it</button>':'<span class="small muted">Needs a different steward. Lapses after 7 days.</span>')+'</li>').join('')+
+    waitEm.map(e=>'<li><strong>Emergency</strong> asked by '+nm(e.by)+': '+esc(e.text)+'<br>'+(amSteward&&e.by!==me?'<button class="btn small" data-act="confirmEm" data-e="'+e.id+'">I agree: put it in effect for '+EMERGENCY_DAYS+' days</button>':'<span class="small muted">Needs a different steward.</span>')+'</li>').join('')+
+  '</ul></div>':'')+
+  (amSteward?
+    '<div class="card"><h2>Ask to hide a comment</h2><form data-act="request"><label for="rq">Which comment</label><select id="rq" name="target">'+(visibleComments.length?visibleComments.map(c=>'<option value="'+c.id+'">'+nm(c.by)+': '+esc(c.text.slice(0,70))+'</option>').join(''):'<option value="">No comments</option>')+'</select>'+
+      '<label for="rqr">Why <span class="hint">shown in place of the comment</span></label><input id="rqr" name="reason" required maxlength="200" placeholder="Shares a member\'s home address"><button class="btn small" type="submit" style="margin-top:8px">Ask a second steward</button></form></div>'+
+    '<div class="card"><h2>Declare an emergency</h2><p class="small muted">Only for immediate danger to people. It needs a second steward, lasts at most '+EMERGENCY_DAYS+' days, and ends on its own unless the group confirms it with an ordinary proposal.</p><form data-act="emergency"><label for="emt">What must happen right away</label><textarea id="emt" name="text" required maxlength="1000"></textarea><button class="btn bad small" type="submit" style="margin-top:8px">Ask a second steward</button></form></div>'
+  :'<p class="small muted">You are not a steward.</p>');
+}
+
+/* ── Invite & sync ── */
+function invite(){
+  const g=G();
+  if(g.practice)return '<div class="card"><h2>Practice group</h2><p>This group lives only on this device, so there is nothing to invite or sync. To start a real group that people join from their own phones, use the Groups button at the top.</p></div>';
+  const link=inviteLink(g), code=inviteCode(g);
+  return '<div class="card"><h2>Invite people</h2><p>Send this to anyone you want to invite. Anyone holding it can read the group and ask to join, so share it the way you would share a house key. They still need vouches to become members.</p>'+
+    (link?'<label>Invite link <span class="hint">opens straight into the group</span></label><div class="code" id="invLink">'+esc(link)+'</div><div class="row" style="margin-top:6px"><button class="btn small" data-act="copy" data-src="invLink">Copy the link</button>'+(navigator.share?'<button class="btn ghost small" data-act="share">Share…</button>':'')+'</div>':'')+
+    (link?'<details style="margin-top:10px"><summary class="small">Or send the invite code instead</summary>':'')+
+    '<label>Invite code <span class="hint">they open the program, choose "Join a group" and paste it</span></label><div class="code" id="invCode">'+esc(code)+'</div><div class="row" style="margin-top:6px"><button class="btn small'+(link?' ghost':'')+'" data-act="copy" data-src="invCode">Copy the code</button></div>'+(link?'</details>':'')+
+    (link?'':'<p class="small" style="margin-top:10px"><strong>You opened this program as a file,</strong> so there is no link to send. Phones, especially iPhones, cannot run a program sent as a file. Put it online once (see "Pass the program on", below) and open it from there, and every invite becomes a link people just tap.</p>')+
+    '</div>'+
+  '<div class="card"><h2>Pass the program on</h2><p class="small">This whole program is one file. Anyone can save a copy and give it to another group, or put it online on any free web host so people can open it with a link. Every copy works the same way and none of them owns anything.</p>'+
+    '<button class="btn ghost small" data-act="saveProgram">Save a copy of this program</button></div>'+
+  '<div class="card"><h2>Relays</h2><p class="small">Your phone sends every entry to each of these and reads from all of them. They are free, run by different people, and none of them owns your group. Entries are scrambled, so the relays cannot read them.</p>'+relayList(g)+
+    '<details class="small"><summary>Change the relays</summary><p>One address per line. Everyone in the group should use at least some of the same relays. New invites carry this list.</p><form data-act="setRelays"><textarea name="relays" aria-label="Relay addresses">'+esc(g.relays.join('\n'))+'</textarea><button class="btn small" type="submit" style="margin-top:6px">Save relays</button></form></details>'+
+    '<div class="row" style="margin-top:8px"><button class="btn ghost small" data-act="republish">Send my whole copy to the relays again</button></div><p class="small muted">Do this now and then. It helps a relay that missed entries catch up, so the group never depends on one copy.</p></div>'+
+  '<div class="card"><h2>Your key: back it up</h2><p>Your key is what makes you you in this group. It lives only on this phone. If you lose this phone or clear its browser, you need this recovery code to get your place back. <strong>Keep it private: anyone who has it can act as you.</strong></p>'+
+    (/iPhone|iPad/.test(navigator.userAgent)?'<div class="note small"><strong>On an iPhone:</strong> tap Share, then "Add to Home Screen", and open the group from there. Otherwise Safari may clear this page\'s storage, and your key with it, if you do not open it for about a week.</div>':'<p class="small muted">Some browsers clear a site\'s storage if it is not opened for a while. Adding this page to your home screen helps; the recovery code is your safety net.</p>')+
+    '<details><summary>Show my recovery code</summary><div class="code" id="recCode" style="margin-top:6px">'+esc(recoveryCode(g))+'</div><div class="row" style="margin-top:6px"><button class="btn small" data-act="copy" data-src="recCode">Copy it</button></div><p class="small muted">Write it down or store it somewhere safe that is not this phone. To use it, open the program, choose "Join a group", and paste it.</p></details></div>';
+}
+
+/* ── The record (Articles 3, 4 and 5) ── */
+function describe(e){
+  const d=e.data||{}, who=S.nameOf(e.by);
+  const P=id=>(S.proposals[id]||{}).title||'a proposal';
+  return ({genesis:()=>'The group "'+d.name+'" was started', request_join:()=>d.name+' asked to join', seat_confirm:()=>who+' confirmed a founding member', vouch:()=>who+' vouched for '+S.nameOf(d.member),
+    leave:()=>'A member left', propose:()=>who+' proposed "'+d.title+'"', comment:()=>who+' commented on "'+P(d.proposal)+'"', vote:()=>who+' voted '+d.choice+' on "'+P(d.proposal)+'"',
+    challenge:()=>who+' raised a challenge', ruling:()=>who+' gave a ruling on a challenge', appeal:()=>who+' appealed a ruling', redraw:()=>who+' asked for a panel to be drawn',
+    act_request:()=>who+' asked to hide a comment', act_confirm:()=>who+' agreed to hide a comment', emergency:()=>who+' asked to declare an emergency', emergency_confirm:()=>who+' agreed to an emergency'}[e.type]||(()=>e.type))();
+}
+function fingerprint(g){ return H(Object.keys(g.events).sort().join('')).slice(0,12); }
+function record(){
+  const g=G(), list=entries(g), probs=new Map(S.problems.map(p=>[p.id,p.msg])), rejected=Object.entries(g.rejected||{});
+  return '<div class="card"><h2>The record</h2><p>Every entry is signed by the phone of the person who made it, so nobody can forge an entry or change one after it is written. Your phone checks each entry\'s signature as it arrives.</p>'+
+    '<p><strong>Your copy\'s fingerprint:</strong> <span class="mono" style="font-size:1rem">'+esc(fingerprint(g))+'</span> · '+list.length+' entries</p><p class="small muted">Compare it with another member\'s phone. If the fingerprints match, you hold exactly the same record and your phones agree on every result.</p>'+
+    '<div class="row"><button class="btn" data-act="check">Check every entry again</button><button class="btn ghost" data-act="export">Save a copy to a file</button><label class="btn ghost" style="margin:0">Add entries from a file<input type="file" accept=".json,application/json" data-change="import" class="sr"></label></div>'+
+    (lastCheck?'<div class="note '+(lastCheck.bad?'bad':'ok')+'" style="margin-top:12px">'+(lastCheck.bad?'<strong>'+lastCheck.bad+' entr'+(lastCheck.bad===1?'y fails':'ies fail')+' the check</strong> and '+(lastCheck.bad===1?'has':'have')+' no effect.':'All '+lastCheck.good+' entries are signed by their makers and unchanged.')+(lastCheck.problems?' '+lastCheck.problems+' entr'+(lastCheck.problems===1?'y':'ies')+' broke a rule and had no effect; they are marked below.':'')+'</div>':'')+
+  '</div>'+
+  (rejected.length?'<div class="card"><h2>Turned away ('+rejected.length+')</h2><p class="small muted">Entries that arrived but failed the check. They have no effect.</p><ul class="list small">'+rejected.slice(-20).reverse().map(([id,r])=>'<li><span class="mono">'+esc(id.slice(0,12))+'…</span> from '+esc(r.from)+': '+esc(r.why)+'</li>').join('')+'</ul></div>':'')+
+  '<div class="card"><h2>Entries</h2><ul class="list">'+list.slice().reverse().slice(0,300).map(e=>'<li><div class="split"><div><span class="muted small">'+esc(fmtDT(e.t))+'</span>'+lateNote(e.id)+'<br>'+esc(describe(e))+(probs.has(e.id)?'<br><span class="chip bad">No effect: '+esc(probs.get(e.id))+'</span>':'')+'</div><span class="mono muted">'+esc(e.id.slice(0,12))+'…</span></div></li>').join('')+'</ul>'+(list.length>300?'<p class="small muted">Showing the latest 300. Save a copy to see them all.</p>':'')+'</div>';
+}
+
+/* ── Our rules ── */
+function rules(){
+  return '<div class="card"><h2>Our rules</h2><p class="small muted">These change only by a "Change our rules" proposal: '+S.settings.ruleCommentDays+' days of discussion, then at least '+S.settings.rulePassPct+'% yes. No setting can go past the floor and ceiling shown, whatever the vote.</p>'+
+   '<table class="simple"><tr><th>Rule</th><th>Now</th><th>Allowed</th></tr>'+SETTINGS.map(d=>'<tr><td>'+esc(d.label)+'</td><td><strong>'+S.settings[d.k]+'</strong> '+esc(d.unit)+'</td><td class="muted">'+d.min+' to '+d.max+'</td></tr>').join('')+
+   '<tr><td>Longest an emergency decision lasts</td><td><strong>'+EMERGENCY_DAYS+'</strong> days</td><td class="muted">fixed</td></tr><tr><td>Founding period</td><td><strong>'+BOOTSTRAP_DAYS+'</strong> days</td><td class="muted">fixed</td></tr></table></div>'+
+   '<div class="card"><h2>The floor no vote can break</h2><ul>'+
+   '<li>Every member can speak, propose, vote, see the record and leave. The program has no way to take these away by vote.</li>'+
+   '<li>No proposal can remove a member. Only a panel drawn by lot can, and only after finding the member was not real.</li>'+
+   '<li>Votes are open and kept forever, so nobody can quietly punish someone for how they voted without it showing.</li>'+
+   '<li>No one needs to give an address, phone number or ID to take part.</li></ul></div>';
+}
+
+/* ── How it keeps the charter ── */
+function charter(){
+  const rows=[
+    ['1. One person, one voice','Built','Each person acts from their own phone with their own key. New members need vouches from different households, with a yearly limit and a wait before voting. Admission by vote for people with nobody to vouch. No ID, phone or address asked for. Leaving hides your name but keeps your votes.'],
+    ['2. No master key','Built','No admin account. Whoever starts a group can only confirm the named founders, and only for '+BOOTSTRAP_DAYS+' days. Stewards are voted in for a set term and voted out. Every steward action needs two different stewards.'],
+    ['3. Every action in the open','Built','Every entry is signed by its maker. Nobody, including relays, can forge, alter or quietly drop one: altered or forged entries are turned away, and a missing entry shows up because later entries point back to it.'],
+    ['4. Anyone can check the count','Partly','Every phone replays the record and gets the same results; matching fingerprints prove two copies agree. Not yet built: secret ballots.'],
+    ['5. Nobody owns it','Built','No server of ours. Entries go to several free public relays run by different people; any group can choose others or run its own. Every phone holds a full copy, and the record can be saved to a file.'],
+    ['6. Honest information','Built for now','No AI and no ranking: proposals are newest first, and every word is written by a named member.'],
+    ['7. A floor no majority can break','Built','Settings have floors no vote can go under; no kind of proposal can remove a member or take away a member\'s voice.'],
+    ['8. Fair decisions take time','Partly','Discussion before every vote, longer for rule changes; a minimum turnout; emergencies need two stewards and end after '+EMERGENCY_DAYS+' days. Phones set their own clocks, so a vote that arrives long after the time it claims is flagged for everyone to see and can be challenged.'],
+    ['9. Disputes settled by neighbors chosen at random','Built','Panels drawn by lot from members not involved, the same draw on every phone; majority ruling with reasons; one appeal to a larger panel.'],
+    ['10. Members are kept safe','Built','Entries are scrambled so only people with the invite can read them. Each group uses a separate key, so nobody can link the same person across groups. No contact details are kept.'],
+  ];
+  return '<div class="card"><h2>How this program keeps the charter</h2><table class="simple"><tr><th>Article</th><th>Status</th><th>How</th></tr>'+rows.map(r=>'<tr><td><strong>'+r[0]+'</strong></td><td><span class="chip '+(r[1]==='Built'?'ok':r[1]==='Partly'?'warn':'blue')+'">'+r[1]+'</span></td><td class="small">'+r[2]+'</td></tr>').join('')+'</table></div>'+
+   '<div class="card"><h2>Still to come</h2><ul>'+
+   '<li><strong>Groups of groups.</strong> A street joining a neighborhood, a neighborhood a town, each deciding its own matters, with no group placed above the others.</li>'+
+   '<li><strong>Secret ballots</strong>, using a reviewed method rather than a homemade one.</li>'+
+   '<li><strong>Shared resources:</strong> tracking a commons (tools, food, housing) alongside decisions.</li>'+
+   '<li><strong>Other languages.</strong> Every word on screen is in this one file and can be translated.</li></ul>'+
+   '<p class="small muted">Everything is in this one file. Anyone can open it in a text editor and read every rule in plain code. Anyone may change it, as long as a copy that drops any article does not call itself Unrigged.</p></div>';
+}
+
+/* ── First screens: start, join, practice ── */
+function renderStart(){
+  document.getElementById('brand').innerHTML='Unrigged<small>A group decides together. Nobody can tilt it.</small>';
+  document.getElementById('who').innerHTML='';
+  const groups=Object.values(L.groups), m=document.getElementById('main');
+  if(startView==='start'){ m.innerHTML=startForm(); wire(); return; }
+  if(startView==='join'){ m.innerHTML=joinForm(); wire(); return; }
+  m.innerHTML=
+   '<div class="card"><h1>Decide things together, with nobody able to tilt it</h1>'+
+   '<p>Members are vouched in by neighbors. Every proposal gets time for discussion before anyone votes. Votes are open and every phone counts them the same way. Disputes are heard by members drawn by lot. Each person acts only as themselves, from their own phone.</p>'+
+   '<p class="small muted">No account, no company, no cost. Your group\'s record is shared through free public relays and kept on every member\'s phone.</p></div>'+
+   (groups.length?'<div class="card"><h2>Your groups on this phone</h2>'+groups.map(g=>'<button class="choice" data-act="openGroup" data-g="'+g.id+'"><strong>'+esc(g.name)+'</strong><span class="small muted">'+(g.practice?'Practice group':Object.keys(g.events).length+' entries')+'</span></button>').join('')+'</div>':'')+
+   '<button class="choice" data-act="view" data-v="start"><strong>Start a group</strong><span class="small muted">You and at least two others, from at least two households, as founders. You get an invite to send them.</span></button>'+
+   '<button class="choice" data-act="view" data-v="join"><strong>Join a group</strong><span class="small muted">Paste the invite code someone sent you, or a recovery code to get your place back.</span></button>'+
+   '<button class="choice" data-act="sample"><strong>Try a practice group</strong><span class="small muted">A made-up street a few weeks in, on this device only. Act as anyone and skip ahead in time to see how it all works.</span></button>';
+  wire();
+}
+function startForm(){
+  return '<div class="card"><h2>Start a group</h2><form data-act="found">'+
+   '<label for="gname">Group name</label><input id="gname" name="gname" required maxlength="80" placeholder="Maple Street Commons">'+
+   '<div class="grid2"><div><label for="myn">Your name</label><input id="myn" name="myname" required maxlength="60"></div><div><label for="myh">Your household <span class="hint">a street, family or house name</span></label><input id="myh" name="myhh" required maxlength="40"></div></div>'+
+   '<label>The other founders <span class="hint">at least 2 more, from at least 2 households in all. They join from their own phones with your invite, and you confirm each one in the first '+BOOTSTRAP_DAYS+' days. After that, everyone joins by vouching.</span></label>'+
+   [1,2,3,4,5].map(i=>'<div class="grid2" style="margin-bottom:6px"><input name="fn'+i+'" placeholder="Name" maxlength="60" aria-label="Founder '+(i+1)+' name"><input name="fh'+i+'" placeholder="Household" maxlength="40" aria-label="Founder '+(i+1)+' household"></div>').join('')+
+   '<details style="margin-top:8px"><summary>The group\'s rules <span class="hint">you can change these later by vote</span></summary>'+SETTINGS.map(d=>'<label for="g-'+d.k+'">'+esc(d.label)+' <span class="hint">'+esc(d.unit)+', '+d.min+' to '+d.max+'</span></label><input id="g-'+d.k+'" name="s-'+d.k+'" type="number" min="'+d.min+'" max="'+d.max+'" value="'+d.def+'">').join('')+'</details>'+
+   '<details style="margin-top:8px"><summary>Relays <span class="hint">where the group\'s record is shared</span></summary><p class="small muted">Free public relays, run by different people. One address per line. The defaults work for most groups.</p><textarea name="relays" aria-label="Relay addresses">'+esc(DEFAULT_RELAYS.join('\n'))+'</textarea></details>'+
+   '<div class="row" style="margin-top:12px"><button class="btn" type="submit">Start the group</button><button class="btn ghost" type="button" data-act="view" data-v="">Back</button></div></form></div>';
+}
+function joinForm(){
+  return '<div class="card"><h2>Join a group</h2><form data-act="join"><label for="jc">Invite code or recovery code</label><textarea id="jc" name="code" required placeholder="UNRIG1.…">'+esc(joinDraft||'')+'</textarea>'+
+   '<div class="row" style="margin-top:10px"><button class="btn" type="submit">Open the group</button><button class="btn ghost" type="button" data-act="view" data-v="">Back</button></div></form>'+
+   '<p class="small muted" style="margin-top:10px">An invite code lets you read the group and ask to join. A recovery code brings back your own place in a group on a new phone.</p></div>';
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ACTIONS
+   ═══════════════════════════════════════════════════════════════════════════ */
+const val=(form,name)=>((form.elements[name]||{}).value||'').trim();
+let armed=null;
+function confirmTwice(key,msg){ if(armed===key){armed=null;return true;} armed=key; toast(msg||'Tap again to confirm.'); setTimeout(()=>{if(armed===key)armed=null;},4000); return false; }
+const ACT={
+  view(el){ startView=el.dataset.v||null; render(); },
+  openGroup(el){ L.active=el.dataset.g; save(); tab='home'; lastCheck=null; render(); },
+  switchGroup(){ disconnect(); L.active=null; startView=null; save(); render(); },
+  skip(el){ const g=G(); g.clockDays=(g.clockDays||0)+Number(el.dataset.days); save(); render(); toast('The practice clock moved forward '+el.dataset.days+' day'+(el.dataset.days==='1'?'':'s')+'.'); },
+  propose(f){
+    const kind=val(f,'kind'), payload={};
+    if(kind==='grant'){payload.member=val(f,'member');payload.days=Math.max(1,Math.min(S.settings.termDays,parseInt(val(f,'days'))||1));}
+    if(kind==='recall'||kind==='admit'){payload.member=val(f,'member');if(!payload.member){toast('Pick someone first.',true);return;}}
+    if(kind==='rules'){payload.settings={};SETTINGS.forEach(d=>{payload.settings[d.k]=Number(val(f,'s-'+d.k));});payload.settings=cleanSettings(payload.settings);}
+    const title=val(f,'title'); if(!title){toast('Give it a title.',true);return;}
+    if(add('propose',{title,text:val(f,'text'),kind,payload}))toast('Posted. Discussion is open now; voting opens later.');
+    render();
+  },
+  vote(el){ if(add('vote',{proposal:el.dataset.p,choice:el.dataset.c}))toast('Vote recorded: '+el.dataset.c+'.'); render(); },
+  comment(f){ const text=val(f,'text'); if(!text)return; if(add('comment',{proposal:f.dataset.p,text}))toast('Posted.'); render(); },
+  vouch(el){ if(add('vouch',{member:el.dataset.m}))toast('Vouch recorded.'); render(); },
+  confirmSeat(el){ if(add('seat_confirm',{member:el.dataset.m}))toast('Confirmed as a founder.'); render(); },
+  requestJoin(f){ const name=val(f,'name'),household=val(f,'household'),seat=val(f,'seat'); if(!name||!household)return;
+    if(add('request_join',{name,household,seat:seat===''?null:Number(seat)}))toast('Asked. Members will see your request. Now back up your key under Invite & sync.'); tab='home'; render(); },
+  leave(){ if(!confirmTwice('leave','Tap again to leave the group.'))return; if(add('leave',{}))toast('You have left. Your votes still count; your name no longer shows.'); render(); },
+  leaveDevice(){ if(!confirmTwice('rm','Tap again to remove this group from this phone.'))return; disconnect(); delete L.groups[L.active]; L.active=null; save(); render(); },
+  openChallenge(el){ pendingChallenge={type:el.dataset.type,target:el.dataset.target}; tab='disputes'; render(); window.scrollTo(0,0); },
+  cancelChallenge(){ pendingChallenge=null; render(); },
+  challenge(f){ const c=pendingChallenge; if(!c)return; const reason=val(f,'reason'); if(!reason)return;
+    if(add('challenge',{targetType:c.type,target:c.target,reason})){pendingChallenge=null;toast('Challenge raised. A panel was drawn by lot.');} render(); },
+  rule(f,e){ const d=(e.submitter&&e.submitter.dataset.d)||'uphold'; if(add('ruling',{challenge:f.dataset.c,decision:d,reason:val(f,'reason')}))toast('Ruling recorded.'); render(); },
+  appeal(el){ if(add('appeal',{challenge:el.dataset.c}))toast('Appeal raised.'); render(); },
+  redraw(el){ if(add('redraw',{challenge:el.dataset.c}))toast('A panel was drawn by lot.'); render(); },
+  request(f){ const target=val(f,'target'); if(!target)return; if(add('act_request',{target,reason:val(f,'reason')}))toast('A second steward must agree.'); render(); },
+  confirm(el){ if(add('act_confirm',{request:el.dataset.r}))toast('Hidden. It stays in the record.'); render(); },
+  emergency(f){ if(add('emergency',{text:val(f,'text')}))toast('A second steward must agree.'); render(); },
+  confirmEm(el){ if(add('emergency_confirm',{emergency:el.dataset.e}))toast('The emergency decision is in effect for '+EMERGENCY_DAYS+' days.'); render(); },
+  copy(el){ const t=document.getElementById(el.dataset.src).innerText; (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copied.')).catch(()=>{ const r=document.createRange(); r.selectNodeContents(document.getElementById(el.dataset.src)); const s=getSelection(); s.removeAllRanges(); s.addRange(r); toast('Selected. Copy it with your phone\'s menu.'); }); },
+  share(){ const g=G(); navigator.share({title:'Join '+g.name,text:'You are invited to join '+g.name+' on Unrigged.',url:inviteLink(g)}).catch(()=>{}); },
+  setRelays(f){ const list=val(f,'relays').split(/\s+/).filter(u=>/^wss?:\/\/[^\s"'<>]+$/.test(u)).slice(0,10); if(!list.length){toast('Add at least one relay address starting with wss://',true);return;} disconnect(); G().relays=list; save(); render(); toast('Relays saved.'); },
+  republish(){ const n=republishAll(); toast(n?'Sent '+Object.keys(G().events).length+' entries to the connected relays.':'No relays are connected right now.',!n); },
+  check(){ const g=G(); Object.keys(openCache).forEach(k=>delete openCache[k]); let good=0,bad=0; Object.entries(g.events).forEach(([id,ev])=>{ const r=openEntry(g,ev); if(r.bad){bad++; g.rejected=g.rejected||{}; g.rejected[id]={why:r.bad,from:'this phone\'s copy',at:Date.now()}; delete g.events[id];} else good++; }); save(); refresh(); lastCheck={good,bad,problems:S.problems.length}; render(); },
+  export(){
+    const g=G();
+    const blob=new Blob([JSON.stringify({format:'unrigged-record-2',group:g.name,groupId:g.id,genesis:g.genesisId,saved:new Date().toISOString(),note:'Entries are signed and scrambled. Only someone with the group\'s invite can read them; anyone can add them back to a group with "Add entries from a file".',events:Object.values(g.events)})],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=g.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'-record.json'; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+    toast('Saved. The file holds scrambled, signed entries; only members can read it.');
+  },
+  saveProgram(){ const blob=new Blob([PROGRAM],{type:'text/html'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='unrigged.html'; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); toast('Saved. This file is the whole program.'); },
+  sample(){ buildSample(); tab='home'; render(); toast('A practice group is ready. Choose who you are acting as at the top.'); },
+  found(f){
+    const seats=[{name:val(f,'myname'),household:val(f,'myhh')}];
+    if(!seats[0].name||!seats[0].household){toast('Add your name and household.',true);return;}
+    for(let i=1;i<=5;i++){const n=val(f,'fn'+i),h=val(f,'fh'+i);if(n){if(!h){toast('Give '+n+' a household.',true);return;}seats.push({name:n,household:h});}}
+    if(seats.length<3){toast('A group needs at least 3 founders, counting you.',true);return;}
+    if(new Set(seats.map(x=>x.household.toLowerCase())).size<2){toast('Founders must come from at least 2 households.',true);return;}
+    const settings={};SETTINGS.forEach(d=>settings[d.k]=Number(val(f,'s-'+d.k)));
+    const relays=(val(f,'relays')||DEFAULT_RELAYS.join('\n')).split(/\s+/).filter(u=>/^wss?:\/\/[^\s"'<>]+$/.test(u)).slice(0,10);
+    const gid=rand(32), sk=rand(32);
+    const g={id:gid,name:val(f,'gname')||'Our group',key:rand(32),relays:relays.length?relays:DEFAULT_RELAYS.slice(),genesisId:null,sk,pk:pubOf(sk),events:{},seen:{},outbox:[]};
+    L.groups[gid]=g; L.active=gid;
+    const inner={v:1,g:gid,type:'genesis',t:Date.now(),data:{name:g.name,settings:cleanSettings(settings),seats},prev:[]};
+    const ev=seal(g,sk,inner); g.genesisId=ev.id; g.events[ev.id]=ev; g.seen[ev.id]=Date.now();
+    save(); keepStorage(); startView=null; tab='invite'; connect(); publish(ev); render(); toast('Your group is started. Send the invite to the other founders, and back up your key below.');
+  },
+  join(f){
+    const d=parseCode(val(f,'code')); if(!d){toast('That does not look like an Unrigged invite or recovery code.',true);return;}
+    let g=L.groups[d.g];
+    if(!g){ const sk=d.sk||rand(32); g={id:d.g,name:d.n,key:d.k,relays:d.r,genesisId:d.s,sk,pk:pubOf(sk),events:{},seen:{},outbox:[]}; L.groups[d.g]=g; }
+    else if(d.sk){ g.sk=d.sk; g.pk=pubOf(d.sk); }
+    L.active=d.g; joinDraft=null; startView=null; tab='members'; save(); keepStorage(); render();
+    toast(d.recovery?'Your place is back. Fetching the group…':'Fetching the group. Then ask to join under Members.');
+  },
+};
+document.addEventListener('change',e=>{
+  if(e.target.id==='pk'){ const x=document.getElementById('pk-extra'), tpl=document.getElementById('tpl-'+e.target.value); x.innerHTML=tpl?tpl.innerHTML:''; }
+  if(e.target.dataset&&e.target.dataset.change==='import'){
+    const file=e.target.files[0]; if(!file)return;
+    const r=new FileReader(); r.onload=()=>{
+      try{ const d=JSON.parse(r.result), g=G(); let added=0,bad=0;
+        (d.events||[]).forEach(ev=>{ if(!ev||!ev.id||g.events[ev.id])return; const o=openEntry(g,ev); if(o.bad){bad++;return;} g.events[ev.id]=ev; g.seen[ev.id]=g.seen[ev.id]||Date.now(); added++; });
+        save(); render(); toast('Added '+added+' new entries'+(bad?'; '+bad+' failed the check and were left out':'')+'.',!!bad);
+      }catch(err){toast('That file is not an Unrigged record.',true);}
+    }; r.readAsText(file);
+  }
+});
+
+function keepStorage(){ try{ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist(); }catch(e){} }
+/* ── The practice group: a few weeks of a small street deciding things, on this device only ── */
+function buildSample(){
+  const gid=rand(32), start=Date.now()-31*DAY;
+  const people=[['Ana','Blue house'],['Ben','Corner farm'],['Cora','Number 12'],['Dev','The duplex'],['Farah','Number 12'],['Eli','Apartment 3B'],['Gus','Blue house']];
+  const keys={}, pk={}; people.forEach(([n])=>{const sk=rand(32);pk[n]=pubOf(sk);keys[pk[n]]=sk;});
+  const g={id:gid,name:'Maple Street Commons',key:rand(32),relays:[],genesisId:null,practice:true,keys,me:pk.Ana,clockDays:-31,events:{},seen:{},outbox:[]};
+  L.groups[gid]=g; L.active=gid;
+  const gen=seal(g,keys[pk.Ana],{v:1,g:gid,type:'genesis',t:start,data:{name:g.name,settings:{...DEFAULTS},seats:people.slice(0,5).map(([name,household])=>({name,household}))},prev:[]});
+  g.genesisId=gen.id; g.events[gen.id]=gen;
+  const as=(n,type,data)=>{g.me=pk[n];return add(type,data);};
+  const skip=d=>{g.clockDays+=d;};
+  skip(0.1); ['Ben','Cora','Dev','Farah'].forEach((n,i)=>as(n,'request_join',{name:n,household:people[i+1][1],seat:i+1}));
+  skip(0.2); ['Ben','Cora','Dev','Farah'].forEach(n=>as('Ana','seat_confirm',{member:pk[n]}));
+  skip(1); as('Eli','request_join',{name:'Eli',household:'Apartment 3B',seat:null});
+  skip(1); as('Ben','vouch',{member:pk.Eli}); as('Dev','vouch',{member:pk.Eli});
+  skip(1); const p1=as('Cora','propose',{title:'Start a shared tool library in Dev\'s garage',text:'Dev has offered half his garage. Anyone can lend tools in and borrow them out. We keep a sign-out sheet on the door.',kind:'ordinary',payload:{}});
+  as('Dev','comment',{proposal:p1.id,text:'Happy to host. I can put up shelves this weekend.'});
+  skip(2); as('Farah','comment',{proposal:p1.id,text:'Can we add a rule that power tools come back clean?'});
+  const p2=as('Ben','propose',{title:'Make Ben a steward for 90 days',text:'We need two stewards, so that hiding a comment or declaring an emergency always takes two people agreeing.',kind:'grant',payload:{member:pk.Ben,days:90}});
+  const p3=as('Cora','propose',{title:'Make Cora a steward for 90 days',text:'Second steward, so no one can act alone.',kind:'grant',payload:{member:pk.Cora,days:90}});
+  skip(6); ['Ana','Ben','Dev','Farah','Eli'].forEach((n,i)=>as(n,'vote',{proposal:p1.id,choice:i===4?'abstain':'yes'}));
+  skip(1); ['Ana','Cora','Dev','Farah'].forEach(n=>{as(n,'vote',{proposal:p2.id,choice:'yes'});as(n,'vote',{proposal:p3.id,choice:'yes'});}); as('Eli','vote',{proposal:p2.id,choice:'no'});
+  skip(6); as('Gus','request_join',{name:'Gus',household:'Blue house',seat:null}); as('Eli','vouch',{member:pk.Gus});
+  skip(2); const p4=as('Dev','propose',{title:'Monthly street supper on the last Sunday',text:'Everyone brings a dish. We take turns hosting. First one at the tool library.',kind:'ordinary',payload:{}});
+  as('Farah','comment',{proposal:p4.id,text:'Yes! I will make the pasta.'});
+  skip(3); as('Eli','propose',{title:'Change how long discussion runs before a vote',text:'A week feels long for small things. Five days?',kind:'rules',payload:{settings:{...DEFAULTS,commentDays:5}}});
+  skip(6); ['Ana','Cora','Farah'].forEach(n=>as(n,'vote',{proposal:p4.id,choice:'yes'}));
+  g.clockDays=Math.max(g.clockDays,0); g.me=pk.Ana; save();
+}
+
+/* ── start: open straight into a group from an invite link ── */
+load();
+(function(){
+  const m=location.hash.match(/#join=(.+)$/);
+  if(m){ const d=parseCode(decodeURIComponent(m[1])); history.replaceState(null,'',location.pathname+location.search);
+    if(d){ if(L.groups[d.g]){L.active=d.g;tab='home';} else { startView='join'; joinDraft=decodeURIComponent(m[1]); L.active=null; } } }
+})();
+render();
+window.addEventListener('online',()=>{ const g=G(); if(g&&!g.practice){ disconnect(); connect(); } });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ const g=G(); if(g&&!g.practice&&!Object.values(NET.sockets).some(w=>w.readyState===1)){ disconnect(); connect(); } } });
+</script>
+</body>
+</html>
