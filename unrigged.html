@@ -158,7 +158,7 @@ const PROGRAM='<!DOCTYPE html>\n'+document.documentElement.outerHTML;   // this 
 
 const KIND=7331;                // the kind of Nostr entry this program uses
 const DEFAULT_RELAYS=['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net','wss://nostr.mom','wss://relay.snort.social'];
-const DAY=864e5, BOOTSTRAP_DAYS=14, EMERGENCY_DAYS=30;
+const DAY=864e5, BOOTSTRAP_DAYS=14, EMERGENCY_DAYS=30, PANEL_DAYS=14, REQUEST_DAYS=30, MAX_OPEN=3, MAX_COMMENTS=10, EMERGENCY_GAP=60;
 const encU=new TextEncoder(), decU=new TextDecoder();
 const hex=b=>NC.bytesToHex(b), unhex=h=>NC.hexToBytes(h);
 const H=s=>hex(NC.sha256(encU.encode(s)));
@@ -261,7 +261,7 @@ function replay(list,at,genesisId){
     if(hh.size>=S.settings.vouchesNeeded){m.admittedAt=t;happen(t,m.name+' became a member, vouched for by '+m.vouches.map(v=>nameOf(v.by)).join(', ')+'.');}
   }
   function resolve(p){
-    const st=S.settings, eligible=S.order.filter(id=>canVote(id,p.voteOpens));
+    const st=S.settings, eligible=S.order.filter(id=>canVote(id,p.t));
     const counted=Object.entries(p.votes).filter(([id])=>eligible.includes(id)&&!M(id).removed);
     const yes=counted.filter(([,v])=>v==='yes').length,no=counted.filter(([,v])=>v==='no').length,abst=counted.filter(([,v])=>v==='abstain').length;
     const turnout=yes+no+abst, need=p.kind==='rules'?st.rulePassPct:st.passPct;
@@ -284,6 +284,13 @@ function replay(list,at,genesisId){
     Object.values(S.requests).filter(r=>r.status==='waiting'&&r.t+7*DAY<=t).forEach(r=>{r.status='expired';});
   }
   const panelPool=(exclude,t)=>S.order.filter(id=>canVote(id,t)&&!exclude.includes(id));
+  // A panel is not drawn from the challenge itself, or whoever raised it could re-make it until the draw suited them.
+  // It is drawn from the challenge together with the next entry made by a different member.
+  function startDraw(c,e){ c.status='drawing'; c.drawReq={by:e.by,id:e.id,t:e.t}; c.panel=[]; c.rulings={}; }
+  function finishDraw(c,trig){ const pool=panelPool(c.exclude,trig.t); c.seed=H(c.drawReq.id+trig.id); c.seedParts=[c.drawReq.id,trig.id]; c.pool=pool.length; c.drawReq=null;
+    if(pool.length>=3){ c.panel=drawByLot(pool,c.size,c.seed); c.status='hearing'; c.drawnAt=trig.t; happen(trig.t,'A panel of '+c.panel.length+' was drawn by lot'+(c.round===2?' for an appeal':'')+'.'); }
+    else { c.status='stuck'; c.panel=[]; happen(trig.t,'A panel could not be drawn yet: fewer than 3 members were not involved.'); } }
+  const tOf={}; for(const x of list)tOf[x.id]=x.t;
   function applyRuling(c,t){
     const up=c.decision==='uphold';
     if(c.reversed){
@@ -309,6 +316,8 @@ function replay(list,at,genesisId){
     resolveDue(t);
     const bad=msg=>S.problems.push({id:e.id,msg});
     const str=(v,n)=>typeof v==='string'&&v.trim().length>0&&v.length<=n;
+    if(e.type!=='genesis'&&e.prev.some(x=>tOf[x]!==undefined&&tOf[x]>t)){bad('It claims an earlier time than the entries it points back to, so it was back-dated.');continue;}
+    for(const cid of S.cOrder){ const c=S.challenges[cid]; if(c.status==='drawing'&&e.by!==c.drawReq.by&&active(e.by,t))finishDraw(c,e); }
     switch(e.type){
       case 'genesis':{
         if(S.genesis){bad('A group is founded only once.');break;}
@@ -319,12 +328,13 @@ function replay(list,at,genesisId){
         S.order.push(e.by);
         happen(t,'The group "'+d.name+'" was started by '+S.seats[0].name+', with '+(d.seats.length-1)+' more founding seats to fill.');break;}
       case 'request_join':{
-        if(M(e.by)){bad('Already in the group.');break;}
+        const old=M(e.by);
+        if(old&&!(old.admittedAt==null&&!old.removed&&t>=old.requestedAt+REQUEST_DAYS*DAY)){bad('Already in the group.');break;}
         if(!str(d.name,60)||!str(d.household,40)){bad('A name and a household are needed.');break;}
         const seat=Number.isInteger(d.seat)?d.seat:null;
         if(seat!==null&&(!bootstrapOpen(t)||!S.seats[seat]||S.seats[seat].claimedBy)){bad('That founding seat is not open.');break;}
         S.members[e.by]={id:e.by,name:d.name.trim(),household:d.household.trim(),requestedAt:t,vouches:[],admittedAt:null,founder:false,left:false,removed:false,noVouch:false,vouchedFor:[],seat};
-        S.order.push(e.by);happen(t,d.name.trim()+' asked to join'+(seat!==null?', as one of the founders':'')+'.');break;}
+        if(!old)S.order.push(e.by);happen(t,d.name.trim()+' asked to join'+(seat!==null?', as one of the founders':'')+'.');break;}
       case 'seat_confirm':{
         const m=M(d.member);
         if(e.by!==S.creator){bad('Only the person who started the group confirms founders, and only in the first '+BOOTSTRAP_DAYS+' days.');break;}
@@ -337,6 +347,7 @@ function replay(list,at,genesisId){
         if(!m||!active(e.by,t)){bad('Only a member can vouch.');break;}
         if(me.noVouch){bad('This member lost the right to vouch.');break;}
         if(m.admittedAt!=null||m.removed){bad('Already decided.');break;}
+        if(t>=m.requestedAt+REQUEST_DAYS*DAY){bad('This request to join expired after '+REQUEST_DAYS+' days without enough vouches. They can ask again.');break;}
         if(m.vouches.some(v=>v.by===e.by)){bad('Already vouched.');break;}
         if(me.household.toLowerCase()===m.household.toLowerCase()){bad('No one can vouch for someone in their own household.');break;}
         if(m.vouches.some(v=>M(v.by).household.toLowerCase()===me.household.toLowerCase())){bad('Someone from this household already vouched.');break;}
@@ -350,10 +361,11 @@ function replay(list,at,genesisId){
       case 'propose':{
         if(!active(e.by,t)){bad('Only a member can propose.');break;}
         if(!['ordinary','rules','grant','recall','admit'].includes(d.kind)){bad('Unknown kind of proposal.');break;}
+        if(Object.values(S.proposals).filter(p=>p.by===e.by&&p.status==='open').length>=MAX_OPEN){bad('Each member can have at most '+MAX_OPEN+' proposals open at once, so nobody can bury the group in them.');break;}
         if(!str(d.title,120)){bad('A proposal needs a title.');break;}
         const pl=d.payload||{};
         if(d.kind==='grant'&&!active(pl.member,t)){bad('A steward must be a current member.');break;}
-        if(d.kind==='admit'){const m=M(pl.member);if(!m||m.admittedAt!=null||m.removed){bad('That person is not waiting to join.');break;}}
+        if(d.kind==='admit'){const m=M(pl.member);if(!m||m.admittedAt!=null||m.removed||t>=m.requestedAt+REQUEST_DAYS*DAY){bad('That person is not waiting to join.');break;}}
         const cd=(d.kind==='rules'?S.settings.ruleCommentDays:S.settings.commentDays)*DAY;
         const p={id:e.id,title:d.title.trim(),text:String(d.text||'').slice(0,4000),kind:d.kind,payload:pl,by:e.by,t,voteOpens:t+cd,voteEnds:t+cd+S.settings.voteDays*DAY,votes:{},voteTimes:{},status:'open',comments:[],annulled:false};
         S.proposals[p.id]=p;S.pOrder.push(p.id);happen(t,nameOf(e.by)+' proposed "'+p.title+'".');break;}
@@ -361,12 +373,13 @@ function replay(list,at,genesisId){
         const p=S.proposals[d.proposal];
         if(!p||!active(e.by,t)){bad('Only a member can comment.');break;}
         if(!str(d.text,2000)){bad('Empty comment.');break;}
+        if(Object.values(S.comments).filter(c=>c.by===e.by&&c.proposal===p.id&&c.t>t-DAY).length>=MAX_COMMENTS){bad('At most '+MAX_COMMENTS+' comments a day on one proposal, so nobody can drown out a discussion.');break;}
         S.comments[e.id]={id:e.id,proposal:p.id,by:e.by,t,text:d.text,hidden:false};p.comments.push(e.id);break;}
       case 'vote':{
         const p=S.proposals[d.proposal];
         if(!p||p.status!=='open'){bad('Voting is closed.');break;}
         if(t<p.voteOpens){bad('Voting has not opened yet: the group is still discussing.');break;}
-        if(!canVote(e.by,p.voteOpens)){bad('This member could not vote on this one.');break;}
+        if(!canVote(e.by,p.t)){bad('Only members who could vote when this was proposed can vote on it.');break;}
         if(!['yes','no','abstain'].includes(d.choice)){bad('Unknown vote.');break;}
         p.votes[e.by]=d.choice;p.voteTimes[e.by]=e.id;break;}
       case 'challenge':{
@@ -379,10 +392,9 @@ function replay(list,at,genesisId){
         else {bad('Unknown challenge.');break;}
         involved=[...new Set(involved)];
         if(Object.values(S.challenges).some(c=>c.target===d.target&&c.status!=='decided')){bad('This is already being heard.');break;}
-        const pool=panelPool(involved,t), panel=pool.length>=3?drawByLot(pool,S.settings.panelSize,e.id):[];
-        S.challenges[e.id]={id:e.id,by:e.by,t,targetType:d.targetType,target:d.target,reason:d.reason,involved,round:1,panel,pool:pool.length,seed:e.id,size:S.settings.panelSize,exclude:involved,
-          rulings:{},status:panel.length?'hearing':'stuck',decision:null,history:[]};
-        S.cOrder.push(e.id);happen(t,nameOf(e.by)+' raised a challenge. '+(panel.length?panel.length+' members were drawn by lot to hear it.':'There are not yet 3 uninvolved members to hear it.'));break;}
+        const c={id:e.id,by:e.by,t,targetType:d.targetType,target:d.target,reason:d.reason,involved,round:1,panel:[],pool:0,seed:null,size:S.settings.panelSize,exclude:involved,rulings:{},status:'drawing',decision:null,history:[]};
+        startDraw(c,e); S.challenges[e.id]=c; S.cOrder.push(e.id);
+        happen(t,nameOf(e.by)+' raised a challenge. A panel is drawn by lot as soon as another member next does anything in the group.');break;}
       case 'ruling':{
         const c=S.challenges[d.challenge];
         if(!c||c.status!=='hearing'){bad('Not being heard.');break;}
@@ -403,17 +415,17 @@ function replay(list,at,genesisId){
         if(!c||c.status!=='decided'||c.round!==1){bad('Only a first decision can be appealed, once.');break;}
         if(!active(e.by,t)){bad('Only a member can appeal.');break;}
         c.history.push({panel:c.panel,rulings:c.rulings,decision:c.decision});
-        c.round=2;c.exclude=[...new Set([...c.involved,...c.panel,e.by])];c.size=S.settings.panelSize+2;
-        const pool=panelPool(c.exclude,t);c.panel=pool.length>=3?drawByLot(pool,c.size,e.id):[];c.seed=e.id;c.pool=pool.length;c.rulings={};c.status=c.panel.length?'hearing':'stuck';
-        happen(t,nameOf(e.by)+' appealed. '+(c.panel.length?'A larger panel of '+c.panel.length+' was drawn by lot.':'Not enough uninvolved members to draw a panel yet; the first decision stands until one can be drawn.'));break;}
+        c.round=2;c.exclude=[...new Set([...c.involved,...c.panel,e.by])];c.size=S.settings.panelSize+2;startDraw(c,e);
+        happen(t,nameOf(e.by)+' appealed. A larger panel is drawn by lot as soon as another member next does anything. The first decision stands until the appeal is decided.');break;}
       case 'redraw':{
         const c=S.challenges[d.challenge];
-        if(!c||c.status!=='stuck'){bad('Nothing is waiting for a panel.');break;}
+        const overdue=!!c&&c.status==='hearing'&&t>=c.drawnAt+PANEL_DAYS*DAY;
+        if(!c||(c.status!=='stuck'&&!overdue)){bad(c&&c.status==='hearing'?'The panel has '+PANEL_DAYS+' days to decide before it can be replaced.':'Nothing is waiting for a panel.');break;}
         if(!active(e.by,t)){bad('Only a member can do this.');break;}
-        const pool=panelPool(c.exclude,t);
-        if(pool.length<3){bad('There are still fewer than 3 members who were not involved.');break;}
-        c.panel=drawByLot(pool,c.size,e.id);c.seed=e.id;c.pool=pool.length;c.status='hearing';
-        happen(t,'A panel of '+c.panel.length+' was drawn by lot for a waiting challenge.');break;}
+        const ex=overdue?[...new Set([...c.exclude,...c.panel.filter(id=>!c.rulings[id])])]:c.exclude;
+        if(panelPool(ex,t).length<3){bad('There are still fewer than 3 members who were not involved.');break;}
+        c.exclude=ex; startDraw(c,e);
+        happen(t,overdue?'The panel did not decide within '+PANEL_DAYS+' days. A new one is drawn, leaving out those who did not rule.':'A panel is drawn for a waiting challenge as soon as another member next does anything.');break;}
       case 'act_request':{
         if(!isSteward(e.by,t)){bad('Only a steward can do this.');break;}
         const cm=S.comments[d.target];if(!cm||cm.hidden){bad('Nothing to hide.');break;}
@@ -430,11 +442,14 @@ function replay(list,at,genesisId){
       case 'emergency':{
         if(!isSteward(e.by,t)){bad('Only a steward can declare an emergency.');break;}
         if(!str(d.text,1000)){bad('Say what must happen.');break;}
+        { const ems=Object.values(S.emergencies);
+          if(ems.some(x=>(x.status==='waiting'&&t<x.t+7*DAY)||(x.status==='in effect'&&t<x.until))){bad('Only one emergency at a time.');break;}
+          if(ems.some(x=>x.until&&x.until>t-EMERGENCY_GAP*DAY)){bad('An emergency ended less than '+EMERGENCY_GAP+' days ago. Emergencies cannot be chained: to keep it going, the group decides by vote.');break;} }
         S.emergencies[e.id]={id:e.id,by:e.by,t,text:d.text,status:'waiting'};S.eOrder.push(e.id);
         happen(t,nameOf(e.by)+' asked to declare an emergency. A second steward must agree.');break;}
       case 'emergency_confirm':{
         const em=S.emergencies[d.emergency];
-        if(!em||em.status!=='waiting'){bad('Nothing waiting.');break;}
+        if(!em||em.status!=='waiting'||t>=em.t+7*DAY){bad('Nothing waiting. A request lapses after 7 days.');break;}
         if(!isSteward(e.by,t)||em.by===e.by){bad('A second, different steward must agree.');break;}
         em.status='in effect';em.confirmedBy=e.by;em.from=t;em.until=t+EMERGENCY_DAYS*DAY;
         happen(t,'An emergency decision took effect. It ends on its own on '+fmtDate(em.until)+' unless the group confirms it by vote.');break;}
@@ -442,6 +457,7 @@ function replay(list,at,genesisId){
     }
   }
   resolveDue(at);
+  S.order.forEach(id=>{const m=M(id);if(m.admittedAt==null&&!m.removed&&at>=m.requestedAt+REQUEST_DAYS*DAY)m.expired=true;});
   Object.values(S.emergencies).forEach(em=>{if(em.status==='in effect'&&em.until<=at)em.status='ended';});
   S.happenings.sort((a,b)=>a.t-b.t);
   return S;
@@ -576,9 +592,9 @@ function relayList(g){ return '<ul class="list small">'+g.relays.map(u=>{const s
 function myTurns(){
   const t=now(), me=myPk(), out=[], st=S.settings, mine=S.members[me];
   if(!S.active(me,t))return out;
-  S.pOrder.map(id=>S.proposals[id]).filter(p=>p.status==='open'&&t>=p.voteOpens&&S.canVote(me,p.voteOpens)&&!p.votes[me]).forEach(p=>out.push('Vote on "'+esc(p.title)+'"'));
+  S.pOrder.map(id=>S.proposals[id]).filter(p=>p.status==='open'&&t>=p.voteOpens&&S.canVote(me,p.t)&&!p.votes[me]).forEach(p=>out.push('Vote on "'+esc(p.title)+'"'));
   S.cOrder.map(id=>S.challenges[id]).filter(c=>c.status==='hearing'&&c.panel.includes(me)&&!c.rulings[me]).forEach(()=>out.push('You were drawn to hear a dispute. Give your ruling under Disputes.'));
-  S.order.map(id=>S.members[id]).filter(m=>m.admittedAt==null&&!m.removed&&!m.left).forEach(m=>{
+  S.order.map(id=>S.members[id]).filter(m=>m.admittedAt==null&&!m.removed&&!m.left&&!m.expired).forEach(m=>{
     if(m.seat!=null&&me===S.creator&&S.bootstrapOpen(t))out.push(esc(m.name)+' says they are a founder ('+esc(S.seats[m.seat].name)+'). Confirm them under Members if it is really them.');
     else if(m.household.toLowerCase()!==mine.household.toLowerCase()&&!m.vouches.some(v=>v.by===me))out.push(esc(m.name)+' is waiting for vouches, if you know them.');
   });
@@ -591,7 +607,7 @@ function home(){
   const t=now(), st=S.settings, me=myPk(), m=S.members[me];
   const actives=S.order.filter(id=>S.active(id,t)), voters=S.order.filter(id=>S.canVote(id,t));
   const open=S.pOrder.map(id=>S.proposals[id]).filter(p=>p.status==='open');
-  const waiting=S.order.map(id=>S.members[id]).filter(x=>x.admittedAt==null&&!x.removed&&!x.left);
+  const waiting=S.order.map(id=>S.members[id]).filter(x=>x.admittedAt==null&&!x.removed&&!x.left&&!x.expired);
   const hearing=S.cOrder.map(id=>S.challenges[id]).filter(c=>c.status==='hearing');
   const ems=S.eOrder.map(id=>S.emergencies[id]).filter(e=>e.status==='in effect');
   const turns=myTurns(), g=G();
@@ -632,7 +648,7 @@ function stage(p){
 }
 function proposals(){
   const t=now(), list=S.pOrder.slice().reverse().map(id=>S.proposals[id]);
-  const waiting=S.order.map(id=>S.members[id]).filter(m=>m.admittedAt==null&&!m.removed&&!m.left);
+  const waiting=S.order.map(id=>S.members[id]).filter(m=>m.admittedAt==null&&!m.removed&&!m.left&&!m.expired);
   const members=S.order.filter(id=>S.active(id,t));
   const stewards=[...new Set(S.powers.filter(w=>!w.recalled&&w.from<=t&&t<w.until).map(w=>w.member))];
   return (amMember()?'<div class="card"><h2>Propose something</h2>'+
@@ -653,7 +669,7 @@ function proposals(){
 function lateNote(eid){ const g=G(), e=openCache[eid], seen=(g.seen||{})[eid]; if(!e||!seen||g.practice)return ''; const late=seen-e.t; return late>2*3600*1000?' <span class="chip warn" title="Arrived on this phone long after the time it claims">arrived '+Math.round(late/3600000)+' h after its stated time</span>':''; }
 function propCard(p){
   const t=now(), me=myPk(), voting=p.status==='open'&&t>=p.voteOpens, mine=p.votes[me];
-  const canVote=S.canVote(me,p.voteOpens), comments=p.comments.map(id=>S.comments[id]);
+  const canVote=S.canVote(me,p.t), comments=p.comments.map(id=>S.comments[id]);
   const extra=p.kind==='grant'?'<p class="small"><strong>Steward:</strong> '+nm(p.payload.member)+' for '+esc(p.payload.days)+' days</p>':
     p.kind==='recall'?'<p class="small"><strong>Remove steward:</strong> '+nm(p.payload.member)+'</p>':
     p.kind==='admit'?'<p class="small"><strong>Admit:</strong> '+nm(p.payload.member)+'</p>':
@@ -669,7 +685,7 @@ function propCard(p){
   return '<div class="card"><div><span class="chip">'+esc(KIND_LABEL[p.kind])+'</span> '+stage(p)+'<h3 style="margin-top:.4em">'+esc(p.title)+'</h3></div>'+
     '<p class="small muted">Proposed by '+nm(p.by)+' on '+esc(fmtDate(p.t))+' · voting '+esc(fmtDate(p.voteOpens))+' to '+esc(fmtDate(p.voteEnds))+'</p>'+
     (p.text?'<p style="white-space:pre-wrap">'+esc(p.text)+'</p>':'')+extra+tally+
-    (voting&&amMember()?(canVote?'<div class="row" role="group" aria-label="Your vote">'+['yes','no','abstain'].map(c=>'<button class="btn '+(mine===c?'':'ghost')+' small" data-act="vote" data-p="'+p.id+'" data-c="'+c+'" aria-pressed="'+(mine===c)+'">'+(c==='yes'?'Yes':c==='no'?'No':'Abstain')+'</button>').join('')+(mine?'<span class="small muted">You voted '+esc(mine)+'. You can change it until voting closes.</span>':'')+'</div>':'<p class="small muted">You cannot vote on this one: you were not yet a voting member when voting opened.</p>'):'')+
+    (voting&&amMember()?(canVote?'<div class="row" role="group" aria-label="Your vote">'+['yes','no','abstain'].map(c=>'<button class="btn '+(mine===c?'':'ghost')+' small" data-act="vote" data-p="'+p.id+'" data-c="'+c+'" aria-pressed="'+(mine===c)+'">'+(c==='yes'?'Yes':c==='no'?'No':'Abstain')+'</button>').join('')+(mine?'<span class="small muted">You voted '+esc(mine)+'. You can change it until voting closes.</span>':'')+'</div>':'<p class="small muted">You cannot vote on this one: you were not yet a voting member when it was proposed. That way nobody can bring in new members to swing a vote already under way.</p>'):'')+
     '<details style="margin-top:.6em"><summary>Discussion ('+comments.filter(c=>!c.hidden).length+')</summary>'+
       comments.map(c=>'<div class="comment">'+(c.hidden?'<span class="muted small">Hidden by '+nm(c.hiddenBy[0])+' and '+nm(c.hiddenBy[1])+': '+esc(c.hiddenReason)+'. It stays in the record, and the writer can challenge it under Disputes. <button class="btn bad small" data-act="openChallenge" data-type="comment" data-target="'+c.id+'">Challenge</button></span>':'<strong>'+nm(c.by)+'</strong> <span class="muted small">'+esc(fmtDT(c.t))+'</span><br><span style="white-space:pre-wrap">'+esc(c.text)+'</span>')+'</div>').join('')+
       (p.status==='open'&&amMember()?'<form data-act="comment" data-p="'+p.id+'"><label for="c-'+p.id.slice(0,8)+'" class="sr">Add to the discussion</label><textarea id="c-'+p.id.slice(0,8)+'" name="text" maxlength="2000" placeholder="Add to the discussion" required></textarea><button class="btn small" type="submit" style="margin-top:6px">Post</button></form>':'')+
@@ -682,7 +698,7 @@ function propCard(p){
 function members(){
   const t=now(),st=S.settings, me=myPk(), mine=S.members[me];
   const rows=S.order.map(id=>S.members[id]);
-  const waiting=rows.filter(m=>m.admittedAt==null&&!m.removed&&!m.left);
+  const waiting=rows.filter(m=>m.admittedAt==null&&!m.removed&&!m.left&&!m.expired);
   const current=rows.filter(m=>m.admittedAt!=null&&!m.left&&!m.removed);
   const formerCount=rows.filter(m=>m.left).length, removed=rows.filter(m=>m.removed);
   let out='';
@@ -725,19 +741,20 @@ function joinCard(){
 function disputes(){
   const me=myPk(), list=S.cOrder.slice().reverse().map(id=>S.challenges[id]);
   const targetText=c=>c.targetType==='member'?'whether '+nm(c.target)+' is a real member':c.targetType==='proposal'?'"'+esc(S.proposals[c.target].title)+'"':'a hidden comment';
-  return '<div class="note blue small">When someone challenges a member, a decision or a hidden comment, '+S.settings.panelSize+' members are drawn by lot to hear it. Anyone involved is left out of the draw. The draw is worked out from the challenge\'s own fingerprint, so every phone gets the same names. One appeal is allowed, to a larger panel.</div>'+
+  return '<div class="note blue small">When someone challenges a member, a decision or a hidden comment, '+S.settings.panelSize+' members are drawn by lot to hear it. Anyone involved is left out of the draw. Every phone works out the same names, and nobody can steer who is picked. One appeal is allowed, to a larger panel.</div>'+
    (pendingChallenge?challengeForm():'')+
    (list.length?list.map(c=>{
      const ups=Object.values(c.rulings).filter(r=>r.decision==='uphold').length,rej=Object.values(c.rulings).filter(r=>r.decision==='reject').length;
      const onPanel=c.panel.includes(me)&&c.status==='hearing'&&!c.rulings[me];
-     return '<div class="card"><div class="split"><h3>Challenge about '+targetText(c)+'</h3>'+(c.status==='decided'?'<span class="chip '+(c.decision==='uphold'?'ok':'')+'">'+(c.decision==='uphold'?'Challenge agreed':'Challenge turned down')+(c.round===2?' on appeal':'')+'</span>':c.status==='stuck'?'<span class="chip bad">Waiting for enough members to draw a panel</span>':'<span class="chip warn">Being heard'+(c.round===2?' on appeal':'')+'</span>')+'</div>'+
+     return '<div class="card"><div class="split"><h3>Challenge about '+targetText(c)+'</h3>'+(c.status==='decided'?'<span class="chip '+(c.decision==='uphold'?'ok':'')+'">'+(c.decision==='uphold'?'Challenge agreed':'Challenge turned down')+(c.round===2?' on appeal':'')+'</span>':c.status==='drawing'?'<span class="chip blue">Panel about to be drawn</span>':c.status==='stuck'?'<span class="chip bad">Waiting for enough members to draw a panel</span>':'<span class="chip warn">Being heard'+(c.round===2?' on appeal':'')+'</span>')+'</div>'+
       '<p class="small muted">Raised by '+nm(c.by)+' on '+esc(fmtDate(c.t))+'</p><p style="white-space:pre-wrap">'+esc(c.reason)+'</p>'+
       (c.panel.length?'<p class="small"><strong>Panel'+(c.round===2?' (appeal)':'')+':</strong> '+c.panel.map(id=>nm(id)+(c.rulings[id]?' ('+(c.rulings[id].decision==='uphold'?'agrees':'disagrees')+')':'')).join(', ')+'. Drawn from '+c.pool+' members who were not involved.</p>':'')+
-      '<details class="small"><summary>Check the draw yourself</summary><p>Seed: <span class="mono">'+esc(c.seed)+'</span>. Sort the eligible members\' keys, shuffle them with this seed, take the first '+(c.panel.length||c.size)+'. Every phone does exactly this.</p></details>'+
+      (c.status==='drawing'?'<p class="small">The panel is drawn as soon as any other member next does anything in the group. The draw mixes this request with that next entry, so the person who raised it cannot pick their own panel.</p>':'')+
+      (c.seed?'<details class="small"><summary>Check the draw yourself</summary><p>The seed is the fingerprint of the request <span class="mono">'+esc(c.seedParts[0].slice(0,12))+'…</span> joined to the next entry by another member <span class="mono">'+esc(c.seedParts[1].slice(0,12))+'…</span>: <span class="mono">'+esc(c.seed)+'</span>. Sort the eligible members\' keys, shuffle them with this seed, take the first '+(c.panel.length||c.size)+'. Every phone does exactly this.</p></details>':'')+
       Object.entries(c.rulings).map(([id,r])=>'<div class="comment"><strong>'+nm(id)+'</strong>: '+(r.decision==='uphold'?'agrees with the challenge':'disagrees')+(r.reason?'. '+esc(r.reason):'')+'</div>').join('')+
       (c.history.length?'<details class="small"><summary>First hearing</summary>'+c.history.map(h=>'<p>Panel: '+h.panel.map(nm).join(', ')+'. Decision: '+(h.decision==='uphold'?'agreed':'turned down')+'.</p>').join('')+'</details>':'')+
       (onPanel?'<form data-act="rule" data-c="'+c.id+'" style="margin-top:8px"><label for="rr-'+c.id.slice(0,8)+'">Your ruling</label><textarea id="rr-'+c.id.slice(0,8)+'" name="reason" placeholder="Your reasons, in a sentence or two" maxlength="1500"></textarea><div class="row" style="margin-top:6px"><button class="btn small" type="submit" data-d="uphold">Agree with the challenge</button><button class="btn ghost small" type="submit" data-d="reject">Disagree</button></div></form>':
-        c.status==='hearing'?'<p class="small muted">Waiting for '+(Math.floor(c.panel.length/2)+1)+' panel members to agree ('+ups+' agree, '+rej+' disagree so far).</p>':'')+
+        c.status==='hearing'?'<p class="small muted">Waiting for '+(Math.floor(c.panel.length/2)+1)+' panel members to agree ('+ups+' agree, '+rej+' disagree so far). If the panel has not decided by '+esc(fmtDate(c.drawnAt+PANEL_DAYS*DAY))+', any member can have it replaced.</p>'+(now()>=c.drawnAt+PANEL_DAYS*DAY&&amMember()?'<button class="btn ghost small" data-act="redraw" data-c="'+c.id+'">Replace the panel</button>':''):'')+
       (c.status==='decided'&&c.round===1&&amMember()?'<button class="btn ghost small" data-act="appeal" data-c="'+c.id+'">Appeal to a larger panel</button>':'')+
       (c.status==='stuck'?'<p class="small">A panel needs at least 3 members who were not involved'+(c.round===2?' and did not sit on the first panel':'')+'. Only '+c.pool+' are free right now.'+(c.round===2?' The first decision stands until then.':'')+'</p>'+(amMember()?'<button class="btn ghost small" data-act="redraw" data-c="'+c.id+'">Try the draw again</button>':''):'')+
      '</div>';}).join(''):'<div class="card muted">No disputes yet. Use the "Challenge" buttons on members, proposals and hidden comments.</div>');
@@ -813,11 +830,17 @@ function record(){
 function rules(){
   return '<div class="card"><h2>Our rules</h2><p class="small muted">These change only by a "Change our rules" proposal: '+S.settings.ruleCommentDays+' days of discussion, then at least '+S.settings.rulePassPct+'% yes. No setting can go past the floor and ceiling shown, whatever the vote.</p>'+
    '<table class="simple"><tr><th>Rule</th><th>Now</th><th>Allowed</th></tr>'+SETTINGS.map(d=>'<tr><td>'+esc(d.label)+'</td><td><strong>'+S.settings[d.k]+'</strong> '+esc(d.unit)+'</td><td class="muted">'+d.min+' to '+d.max+'</td></tr>').join('')+
+   '<tr><td>Open proposals per member at once</td><td><strong>'+MAX_OPEN+'</strong></td><td class="muted">fixed</td></tr>'+
+   '<tr><td>Comments per member per proposal, per day</td><td><strong>'+MAX_COMMENTS+'</strong></td><td class="muted">fixed</td></tr>'+
+   '<tr><td>A request to join lasts</td><td><strong>'+REQUEST_DAYS+'</strong> days</td><td class="muted">fixed</td></tr>'+
+   '<tr><td>A panel must decide within</td><td><strong>'+PANEL_DAYS+'</strong> days, or it can be replaced</td><td class="muted">fixed</td></tr>'+
+   '<tr><td>Time between emergencies</td><td><strong>'+EMERGENCY_GAP+'</strong> days at least</td><td class="muted">fixed</td></tr>'+
    '<tr><td>Longest an emergency decision lasts</td><td><strong>'+EMERGENCY_DAYS+'</strong> days</td><td class="muted">fixed</td></tr><tr><td>Founding period</td><td><strong>'+BOOTSTRAP_DAYS+'</strong> days</td><td class="muted">fixed</td></tr></table></div>'+
    '<div class="card"><h2>The floor no vote can break</h2><ul>'+
    '<li>Every member can speak, propose, vote, see the record and leave. The program has no way to take these away by vote.</li>'+
    '<li>No proposal can remove a member. Only a panel drawn by lot can, and only after finding the member was not real.</li>'+
    '<li>Votes are open and kept forever, so nobody can quietly punish someone for how they voted without it showing.</li>'+
+   '<li>Only members who could vote when a proposal was posted can vote on it.</li>'+
    '<li>No one needs to give an address, phone number or ID to take part.</li></ul></div>';
 }
 
@@ -832,10 +855,11 @@ function charter(){
     ['6. Honest information','Built for now','No AI and no ranking: proposals are newest first, and every word is written by a named member.'],
     ['7. A floor no majority can break','Built','Settings have floors no vote can go under; no kind of proposal can remove a member or take away a member\'s voice.'],
     ['8. Fair decisions take time','Partly','Discussion before every vote, longer for rule changes; a minimum turnout; emergencies need two stewards and end after '+EMERGENCY_DAYS+' days. Phones set their own clocks, so a vote that arrives long after the time it claims is flagged for everyone to see and can be challenged.'],
-    ['9. Disputes settled by neighbors chosen at random','Built','Panels drawn by lot from members not involved, the same draw on every phone; majority ruling with reasons; one appeal to a larger panel.'],
+    ['9. Disputes settled by neighbors chosen at random','Built','Panels drawn by lot from members not involved, the same draw on every phone, seeded so nobody can steer it; majority ruling with reasons; stalled panels replaced; one appeal to a larger panel.'],
     ['10. Members are kept safe','Built','Entries are scrambled so only people with the invite can read them. Each group uses a separate key, so nobody can link the same person across groups. No contact details are kept.'],
   ];
   return '<div class="card"><h2>How this program keeps the charter</h2><table class="simple"><tr><th>Article</th><th>Status</th><th>How</th></tr>'+rows.map(r=>'<tr><td><strong>'+r[0]+'</strong></td><td><span class="chip '+(r[1]==='Built'?'ok':r[1]==='Partly'?'warn':'blue')+'">'+r[1]+'</span></td><td class="small">'+r[2]+'</td></tr>').join('')+'</table></div>'+
+   misuse()+
    '<div class="card"><h2>Still to come</h2><ul>'+
    '<li><strong>Groups of groups.</strong> A street joining a neighborhood, a neighborhood a town, each deciding its own matters, with no group placed above the others.</li>'+
    '<li><strong>Secret ballots</strong>, using a reviewed method rather than a homemade one.</li>'+
@@ -844,6 +868,29 @@ function charter(){
    '<p class="small muted">Everything is in this one file. Anyone can open it in a text editor and read every rule in plain code. Anyone may change it, as long as a copy that drops any article does not call itself Unrigged.</p></div>';
 }
 
+function misuse(){
+  const tried=[
+    ['Fill a group with fake members','New members need vouches from different households, each member can vouch for only '+S.settings.vouchLimit+' people a year, and newcomers wait '+S.settings.waitDays+' days before voting. Anyone can challenge a member. If a panel finds someone was not real, they are removed and everyone who vouched for them loses the right to vouch.'],
+    ['Rush in new members to swing a vote','Only people who could vote when a proposal was posted can vote on it. New arrivals count from the next proposal on.'],
+    ['Pick a friendly panel for a dispute','The draw mixes the challenge with the next thing a different member does, so nobody can steer it. A panel that sits on a case for '+PANEL_DAYS+' days can be replaced without the members who never ruled.'],
+    ['Bury the group in proposals or comments','Each member can have '+MAX_OPEN+' proposals open at once and post '+MAX_COMMENTS+' comments a day on any one proposal.'],
+    ['Turn an emergency into permanent power','It takes two stewards, lasts at most '+EMERGENCY_DAYS+' days, only one runs at a time, and another cannot start until '+EMERGENCY_GAP+' days after the last one ended. Past that, the group decides by vote.'],
+    ['Slip a vote in after voting closed','An entry that claims to be older than the entries it points back to is thrown out. Any vote that reaches phones long after its stated time is flagged for everyone and can be challenged.'],
+    ['Flood a group from a leaked invite','A leaked invite lets strangers read the group and ask to join, but nobody gets in without vouches, and requests vanish after '+REQUEST_DAYS+' days. If an invite leaks badly, the members can start a fresh group and carry on there.'],
+    ['Forge, change or delete someone\'s entries','Every entry is signed by its maker\'s phone. Forged and altered entries are turned away, and a missing entry shows up because later entries point back to it.'],
+    ['Run a relay that plays games','Every entry goes to several relays run by different people. One relay holding entries back or feeding in junk changes nothing.'],
+  ];
+  const cannot=[
+    ['Pressure over how someone voted','Votes are open, so an employer, landlord or family member in the group can see them. Until secret ballots are built, decide anything where people could be pressured by hand, with paper ballots counted in front of everyone.'],
+    ['A tampered copy of this program','Someone could hand out a changed copy that steals keys. A changed copy cannot change anyone else\'s count, because every other phone throws out entries that break the rules. Get the program from someone you trust, or from thepeoplesvoices.org/unrigged.html.'],
+    ['A group using fair rules for unfair ends','Nobody owns this, so nobody can shut down a group, the same as a printing press or a phone line. What it does promise is that inside any group, nobody can rig the count, everyone can see everything, and anyone can leave.'],
+    ['A majority that decides badly','It protects every member\'s voice, not every outcome. A decision that breaks the floor can be challenged, and a panel can overturn it.'],
+  ];
+  return '<div class="card"><h2>What people will try</h2><p class="small">Every new tool gets used the wrong way first. These are the ways people will try to tilt a group, and what this program does about each.</p><table class="simple">'+
+    tried.map(r=>'<tr><td><strong>'+esc(r[0])+'</strong></td><td class="small">'+esc(r[1])+'</td></tr>').join('')+'</table></div>'+
+    '<div class="card"><h2>What it cannot stop</h2><p class="small">Some things are up to people, not code. Better to say so plainly.</p><table class="simple">'+
+    cannot.map(r=>'<tr><td><strong>'+esc(r[0])+'</strong></td><td class="small">'+esc(r[1])+'</td></tr>').join('')+'</table></div>';
+}
 /* ── First screens: start, join, practice ── */
 function renderStart(){
   document.getElementById('brand').innerHTML='Unrigged<small>A group decides together. Nobody can tilt it.</small>';
@@ -908,10 +955,10 @@ const ACT={
   openChallenge(el){ pendingChallenge={type:el.dataset.type,target:el.dataset.target}; tab='disputes'; render(); window.scrollTo(0,0); },
   cancelChallenge(){ pendingChallenge=null; render(); },
   challenge(f){ const c=pendingChallenge; if(!c)return; const reason=val(f,'reason'); if(!reason)return;
-    if(add('challenge',{targetType:c.type,target:c.target,reason})){pendingChallenge=null;toast('Challenge raised. A panel was drawn by lot.');} render(); },
+    if(add('challenge',{targetType:c.type,target:c.target,reason})){pendingChallenge=null;toast('Challenge raised. The panel is drawn as soon as another member does anything.');} render(); },
   rule(f,e){ const d=(e.submitter&&e.submitter.dataset.d)||'uphold'; if(add('ruling',{challenge:f.dataset.c,decision:d,reason:val(f,'reason')}))toast('Ruling recorded.'); render(); },
   appeal(el){ if(add('appeal',{challenge:el.dataset.c}))toast('Appeal raised.'); render(); },
-  redraw(el){ if(add('redraw',{challenge:el.dataset.c}))toast('A panel was drawn by lot.'); render(); },
+  redraw(el){ if(add('redraw',{challenge:el.dataset.c}))toast('A new panel is drawn as soon as another member does anything.'); render(); },
   request(f){ const target=val(f,'target'); if(!target)return; if(add('act_request',{target,reason:val(f,'reason')}))toast('A second steward must agree.'); render(); },
   confirm(el){ if(add('act_confirm',{request:el.dataset.r}))toast('Hidden. It stays in the record.'); render(); },
   emergency(f){ if(add('emergency',{text:val(f,'text')}))toast('A second steward must agree.'); render(); },
@@ -987,13 +1034,13 @@ function buildSample(){
   skip(2); as('Farah','comment',{proposal:p1.id,text:'Can we add a rule that power tools come back clean?'});
   const p2=as('Ben','propose',{title:'Make Ben a steward for 90 days',text:'We need two stewards, so that hiding a comment or declaring an emergency always takes two people agreeing.',kind:'grant',payload:{member:pk.Ben,days:90}});
   const p3=as('Cora','propose',{title:'Make Cora a steward for 90 days',text:'Second steward, so no one can act alone.',kind:'grant',payload:{member:pk.Cora,days:90}});
-  skip(6); ['Ana','Ben','Dev','Farah','Eli'].forEach((n,i)=>as(n,'vote',{proposal:p1.id,choice:i===4?'abstain':'yes'}));
-  skip(1); ['Ana','Cora','Dev','Farah'].forEach(n=>{as(n,'vote',{proposal:p2.id,choice:'yes'});as(n,'vote',{proposal:p3.id,choice:'yes'});}); as('Eli','vote',{proposal:p2.id,choice:'no'});
+  skip(6); ['Ana','Ben','Dev','Farah'].forEach(n=>as(n,'vote',{proposal:p1.id,choice:'yes'}));
+  skip(1); ['Ana','Cora','Dev','Farah'].forEach(n=>{as(n,'vote',{proposal:p2.id,choice:'yes'});as(n,'vote',{proposal:p3.id,choice:'yes'});});
   skip(6); as('Gus','request_join',{name:'Gus',household:'Blue house',seat:null}); as('Eli','vouch',{member:pk.Gus});
   skip(2); const p4=as('Dev','propose',{title:'Monthly street supper on the last Sunday',text:'Everyone brings a dish. We take turns hosting. First one at the tool library.',kind:'ordinary',payload:{}});
   as('Farah','comment',{proposal:p4.id,text:'Yes! I will make the pasta.'});
   skip(3); as('Eli','propose',{title:'Change how long discussion runs before a vote',text:'A week feels long for small things. Five days?',kind:'rules',payload:{settings:{...DEFAULTS,commentDays:5}}});
-  skip(6); ['Ana','Cora','Farah'].forEach(n=>as(n,'vote',{proposal:p4.id,choice:'yes'}));
+  skip(6); ['Ana','Cora','Farah'].forEach(n=>as(n,'vote',{proposal:p4.id,choice:'yes'})); as('Eli','vote',{proposal:p4.id,choice:'abstain'});
   g.clockDays=Math.max(g.clockDays,0); g.me=pk.Ana; save();
 }
 
